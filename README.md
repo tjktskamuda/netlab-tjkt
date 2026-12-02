@@ -44,6 +44,12 @@ Alur kerjanya mirip Packet Tracer: susun topologi, sambung kabel, konfigurasi ro
   - Aplikasi Ubuntu: Terminal (bash + `ip`, `nmcli`, `resolvectl`, `netplan`, `lsblk`, `fdisk -l`, `efibootmgr`, `update-grub`, `os-prober`, apt), Settings (Wi-Fi, Network dengan IPv4 Manual/DNS, Appearance, About/rename, Date & Time), Files, Text Editor, Firefox, Thunderbird, Disks
   - **Dual boot** kedua urutan (Windows dulu lalu Ubuntu, atau sebaliknya), partisi EFI bersama, urutan boot UEFI (NVRAM), os-prober & `GRUB_DISABLE_OS_PROBER`
   - Bekerja sebagai klien: DHCP/IP statis lewat kabel atau Wi-Fi (WPA2), DNS, web, email, SSH, Windows Firewall memblokir ping masuk
+- FTP:
+  - **Server-PT**: layanan FTP gaya Packet Tracer (tab Layanan → FTP, akun `cisco`/`cisco`, izin Write/Read/Delete/Rename/List, daftar file)
+  - **Debian**: vsftpd (`anonymous_enable`, `local_enable`, `write_enable`, `chroot_local_user` + `allow_writeable_chroot`) atau ProFTPD, login dengan user Linux
+  - **MikroTik**: `/ip service ftp`, file backup dan `.rsc` bisa diunduh lalu diunggah lagi (restore/import)
+  - Klien: `ftp` di Command Prompt PC-PT dan di Command Prompt/PowerShell Windows 11 (login, `ls`, `dir`, `get`, `put`, `cd`, `lcd`, `mkdir`, `delete`, `rename`, `bye`)
+  - Windows 11: Edge membuka `ftp://` (tanpa diubah ke http://) sebagai daftar file; File Explorer membuka `ftp://` (Log On As, folder, New folder, Rename, Delete, Copy/Paste antara PC dan server)
 - Mode Simulasi untuk melihat paket berjalan
 - Contoh lab siap pakai (termasuk MikroTik Internet Sekolah, Hotspot & Limit Bandwidth, Internet & Server Debian 9, Windows Server, Web & Mail Server, dan Klien Windows 11 & Ubuntu (Dual Boot)), simpan otomatis, ekspor/impor proyek (.json)
 - Bisa dipasang sebagai aplikasi dan dipakai tanpa internet
@@ -71,7 +77,7 @@ Setelah dipasang, buka aplikasi sekali saat online supaya semua berkas tersimpan
 
 ## Memperbarui aplikasi
 
-Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v11`) agar HP siswa ikut memperbarui salinan offline-nya.
+Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v12`) agar HP siswa ikut memperbarui salinan offline-nya.
 
 ## Struktur berkas
 

@@ -717,8 +717,8 @@ textarea.inp { font-family: var(--f-mono); font-size: 12.5px; resize: vertical; 
 .wn-roles { border: 1px solid #ccc; max-height: 300px; overflow: auto; padding: 4px 0; }
 .wn-roles label { display: block; padding: 2px 8px; white-space: nowrap; }
 .wn-roles label.dis { color: #999; }
-.wn-modal { position: absolute; inset: 0; z-index: 1000; background: rgba(0,0,0,.25); display: grid; place-items: center; padding: 10px; }
-.wn-modal .box { background: #fff; border: 1px solid #1979ca; box-shadow: 0 10px 30px rgba(0,0,0,.35); width: min(460px, 100%); max-height: 100%; display: flex; flex-direction: column; }
+.wn-modal { position: absolute; inset: 0; z-index: 1000; background: rgba(0,0,0,.25); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 10px; }
+.wn-modal .box { box-sizing: border-box; background: #fff; border: 1px solid #1979ca; box-shadow: 0 10px 30px rgba(0,0,0,.35); width: min(460px, 100%); max-height: 100%; display: flex; flex-direction: column; }
 .wn-modal .hd { padding: 6px 10px; font-size: 12.5px; border-bottom: 1px solid #eee; }
 .wn-modal .bd { padding: 14px 16px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 .wn-modal .ft { padding: 10px 14px; display: flex; justify-content: flex-end; gap: 8px; background: #f0f0f0; flex-wrap: wrap; }
@@ -1722,6 +1722,42 @@ textarea.inp { font-family: var(--f-mono); font-size: 12.5px; resize: vertical; 
 .w11.dark .w11-fe .fe-tip { background: #3a3320; border-color: #6b5a24; color: #f3e3b0; }
 .w11.dark .w11-fe .fe-sep, .w11.dark .w11-fe .fe-nav hr { background: #3a3a3a; border-color: #3a3a3a; }
 .w11.dark .w11-fe .fe-cb:disabled, .w11.dark .w11-fe .fe-nb:disabled { color: #6e6e6e !important; }
+/* ---------- FTP: Log On As / Sign in dialogs, Edge "Index of" pages, download bar ---------- */
+.fe-logon { display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+.fe-lrow { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; }
+.fe-lrow > b, .fe-lrow > span:first-child { white-space: nowrap; }
+.fe-logon .fe-lf { height: 30px; padding: 0 8px; border: 1px solid #8a8a8a; border-radius: 4px; font: inherit; min-width: 0; background: #fff; color: #111; }
+.fe-logon .fe-lf:focus { outline: 2px solid #005fb8; outline-offset: -1px; }
+.fe-logon .fe-lf:disabled { background: #f0f0f0; color: #777; }
+.fe-lchk { display: inline-flex; gap: 7px; align-items: center; margin-left: 100px; }
+.fe-logerr { color: #b00020; background: #fdecee; border: 1px solid #f3b8c0; border-radius: 4px; padding: 6px 8px; }
+.fe-lnote { margin: 2px 0 0; color: #5b5b5b; font-size: 12px; }
+@media (max-width: 520px) { .fe-lrow { grid-template-columns: 1fr; gap: 3px; } .fe-lchk { margin-left: 0; } }
+.xb-ftp { font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #202124; }
+.xb-ftp h1 { font-size: 22px; font-weight: 600; margin: 4px 0 12px; border-bottom: 1px solid #d5d5d5; padding-bottom: 10px; word-break: break-all; }
+.xb-ftpup { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 8px; color: #1a0dab; text-decoration: none; }
+.xb-ftpup:hover, .xb-ftptbl a:hover { text-decoration: underline; }
+.xb-ftptbl { border-collapse: collapse; width: 100%; max-width: 760px; }
+.xb-ftptbl th { text-align: left; font-weight: 600; padding: 4px 14px 4px 0; border-bottom: 1px solid #e0e0e0; }
+.xb-ftptbl td { padding: 3px 14px 3px 0; white-space: nowrap; }
+.xb-ftptbl td:first-child { white-space: normal; word-break: break-all; }
+.xb-ftptbl .num { text-align: right; }
+.xb-ftptbl a { color: #1a0dab; text-decoration: none; padding-left: 22px; background-repeat: no-repeat; background-position: 0 50%; background-size: 16px; }
+.xb-ftptbl a.dir { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2.5 6.5a2 2 0 0 1 2-2h5l2 2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z' fill='%23e8a91a'/%3E%3Cpath d='M2.5 9h19v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z' fill='%23ffcb47'/%3E%3C/svg%3E"); }
+.xb-ftptbl a.file { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 2.5h8l4.5 4.5V21H5.5V2.5z' fill='%23fff' stroke='%238d99a6'/%3E%3Cpath d='M14 2.5V7h4.5' fill='%23dfe6ec' stroke='%238d99a6'/%3E%3C/svg%3E"); }
+.xb-ftpdl { border: 1px solid #c8c8c8; background: #fff; border-radius: 4px; width: 28px; height: 24px; cursor: pointer; font-size: 14px; line-height: 1; color: #1a1a1a; }
+.xb-ftpdl:hover { background: #f0f0f0; }
+.xb-ftpempty { color: #6b6b6b; font-style: italic; padding-top: 8px !important; }
+.xb-ftpnote { color: #6b6b6b; font-size: 12px; margin-top: 16px; }
+.xb-ftpwait { color: #555; }
+.xb-ftperr { max-width: 560px; margin: 40px auto; }
+.xb-ftperr h2 { font-size: 24px; font-weight: 600; margin: 0 0 10px; }
+.xb-ftpcode { color: #6b6b6b; font-size: 12px; text-transform: uppercase; }
+.xb-ftptext pre { margin: 0; font: 13px/1.5 Consolas, 'Cascadia Mono', 'Courier New', monospace; white-space: pre-wrap; word-break: break-word; }
+.xb-dlbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: -12px -16px 12px; padding: 8px 16px; background: #eef4fb; border-bottom: 1px solid #c9dcf2; font: 13px system-ui, 'Segoe UI', sans-serif; color: #1b1b1b; }
+.xb-dlbar span { flex: 1; min-width: 160px; word-break: break-all; }
+.xb-dlbar button { border: 1px solid #b9c7d8; background: #fff; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: inherit; color: #1b1b1b; }
+@media (max-width: 520px) { .xb-ftptbl th:nth-child(3), .xb-ftptbl td:nth-child(3) { display: none; } .xb-ftptbl td:first-child { white-space: normal; } }
 </style>
 </head>
 <body>
@@ -1897,6 +1933,7 @@ function newDevice(P, type, x, y) {
       dns: { on: false, records: [] },
       http: { on: true, html: DEFAULT_HTML },
     };
+    if (type === 'server' && NL.FTP) NL.FTP.ptCfg(d);   /* FTP service on by default, user cisco/cisco — like Packet Tracer */
   }
   P.devices[d.id] = d;
   return d;
@@ -8275,6 +8312,568 @@ OS.debShell = function (P, d, opt) {
   return S;
 };
 })();
+/* ===================== NetLab: FTP — servers (Server-PT, vsftpd / ProFTPD on Debian, MikroTik) + clients (PC-PT, Windows ftp.exe) ===================== */
+(function () {
+const NL = globalThis.NL; const OS = NL.OS; const DEB = OS.DEB;
+const FTP = NL.FTP = {};
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/* ---------- file contents: plain text, or a stand-in for a binary file (size + optional payload) ---------- */
+const BIN = '\u0000NLBIN\u0000';
+FTP.isBin = s => typeof s === 'string' && s.startsWith(BIN);
+FTP.bin = meta => BIN + JSON.stringify(meta || {});
+FTP.meta = s => { if (!FTP.isBin(s)) return null; try { return JSON.parse(s.slice(BIN.length)) || {}; } catch (e) { return { size: s.length }; } };
+FTP.size = s => { if (s == null) return 0; s = String(s); const m = FTP.meta(s); return m ? Math.max(0, +m.size || 0) : s.length; };
+FTP.view = s => FTP.isBin(s) ? '[NetLab] Berkas biner (' + FTP.size(s).toLocaleString('id-ID') + ' byte) — isinya tidak bisa ditampilkan sebagai teks.' : String(s == null ? '' : s);
+FTP.isTextName = n => /\.(txt|log|cfg|conf|ini|rsc|html?|css|js|json|xml|csv|md|sh|php|bat|cmd|py)$/i.test(n) || !/\.[^./\\]+$/.test(n);
+
+/* ---------- paths (server side, POSIX style) ---------- */
+function norm(cwd, p) {
+  p = String(p == null ? '' : p).trim(); if (!p) return cwd || '/';
+  const out = [];
+  for (const x of (p.startsWith('/') ? p : (cwd || '/').replace(/\/$/, '') + '/' + p).split('/')) { if (!x || x === '.') continue; if (x === '..') out.pop(); else out.push(x); }
+  return '/' + out.join('/');
+}
+FTP.norm = norm;
+const baseName = p => String(p).split('/').filter(Boolean).pop() || '';
+const parentOf = p => String(p).replace(/\/[^/]*$/, '') || '/';
+const join = (a, b) => (a === '/' ? '' : a) + '/' + b;
+FTP.parseUrl = function (u) {
+  const m = /^ftp:\/\/(?:([^:@/]*)(?::([^@/]*))?@)?([^/:?#]+)(?::(\d+))?(\/[^?#]*)?/i.exec(String(u || '').trim());
+  if (!m) return null;
+  let path = '/'; try { path = norm('/', decodeURIComponent(m[5] || '/')); } catch (e) { path = norm('/', m[5] || '/'); }
+  return { user: m[1] ? decodeURIComponent(m[1]) : '', pass: m[2] ? decodeURIComponent(m[2]) : '', host: m[3].toLowerCase(), port: +(m[4] || 21), path, dirHint: /\/$/.test(m[5] || '/') };
+};
+FTP.url = (host, path) => 'ftp://' + host + (path && path !== '/' ? path.split('/').map(encodeURIComponent).join('/').replace(/%20/g, ' ') : '/');
+
+/* ---------- reply texts of each server ---------- */
+const REPLIES = {
+  vsftpd: {
+    user: () => '331 Please specify the password.', ok: () => '230 Login successful.', bad: () => '530 Login incorrect.', need: () => '530 Please login with USER and PASS.', utf8: () => '200 Always in UTF8 mode.',
+    port: () => '200 PORT command successful. Consider using PASV.', list: () => '150 Here comes the directory listing.', listEnd: () => '226 Directory send OK.',
+    retr: (n, s) => '150 Opening BINARY mode data connection for ' + n + ' (' + s + ' bytes).', stor: () => '150 Ok to send data.', xfer: () => '226 Transfer complete.',
+    noFile: () => '550 Failed to open file.', perm: () => '550 Permission denied.', noCreate: () => '553 Could not create file.',
+    cwd: () => '250 Directory successfully changed.', noCwd: () => '550 Failed to change directory.', pwd: p => '257 "' + p + '" is the current directory',
+    mkd: p => '257 "' + p + '" created', noMkd: () => '550 Create directory operation failed.', dele: () => '250 Delete operation successful.', noDele: () => '550 Delete operation failed.',
+    rmd: () => '250 Remove directory operation successful.', noRmd: () => '550 Remove directory operation failed.', rnfr: () => '350 Ready for RNTO.', rnto: () => '250 Rename successful.', noRnfr: () => '550 RNFR command failed.', noRnto: () => '550 Rename failed.',
+    typeA: () => '200 Switching to ASCII mode.', typeI: () => '200 Switching to Binary mode.', quit: () => '221 Goodbye.',
+  },
+  proftpd: {
+    user: u => '331 Password required for ' + u, ok: u => '230 User ' + u + ' logged in', bad: () => '530 Login incorrect.', need: () => '530 Please login with USER and PASS', utf8: () => '200 UTF8 set to on',
+    port: () => '200 PORT command successful', list: () => '150 Opening ASCII mode data connection for file list', listEnd: () => '226 Transfer complete',
+    retr: (n, s) => '150 Opening BINARY mode data connection for ' + n + ' (' + s + ' bytes)', stor: n => '150 Opening BINARY mode data connection for ' + n, xfer: () => '226 Transfer complete',
+    noFile: n => '550 ' + n + ': No such file or directory', perm: n => '550 ' + n + ': Permission denied', noCreate: n => '550 ' + n + ': Permission denied',
+    cwd: () => '250 CWD command successful', noCwd: n => '550 ' + n + ': No such file or directory', pwd: p => '257 "' + p + '" is the current directory',
+    mkd: p => '257 "' + p + '" - Directory successfully created', noMkd: n => '550 ' + n + ': File exists', dele: () => '250 DELE command successful', noDele: n => '550 ' + n + ': No such file or directory',
+    rmd: () => '250 RMD command successful', noRmd: n => '550 ' + n + ': Directory not empty', rnfr: () => '350 File or directory exists, ready for destination name', rnto: () => '250 Rename successful', noRnfr: n => '550 ' + n + ': No such file or directory', noRnto: n => '550 Rename ' + n + ': Permission denied',
+    typeA: () => '200 Type set to A', typeI: () => '200 Type set to I', quit: () => '221 Goodbye.',
+  },
+  mikrotik: {
+    user: u => '331 Password required for ' + u, ok: u => '230 User ' + u + ' logged in', bad: () => '530 Login incorrect', need: () => '530 Please login with USER and PASS', utf8: () => '500 \'OPTS UTF8 ON\': command not understood',
+    port: () => '200 PORT command successful', list: () => '150 Opening data connection', listEnd: () => '226 ASCII transfer complete',
+    retr: () => '150 Opening data connection', stor: () => '150 Opening data connection', xfer: () => '226 Binary transfer complete',
+    noFile: () => '550 File not found', perm: () => '550 Permission denied', noCreate: () => '550 Permission denied',
+    cwd: () => '250 CWD command successful', noCwd: () => '550 Directory not found', pwd: p => '257 "' + p + '" is current directory',
+    mkd: p => '257 "' + p + '" directory created', noMkd: () => '550 Can\'t create directory', dele: () => '250 DELE command successful', noDele: () => '550 File not found',
+    rmd: () => '250 RMD command successful', noRmd: () => '550 Can\'t remove directory', rnfr: () => '350 Ready for destination name', rnto: () => '250 RNTO command successful', noRnfr: () => '550 File not found', noRnto: () => '550 Permission denied',
+    typeA: () => '200 Type set to A', typeI: () => '200 Type set to I', quit: () => '221 Closing',
+  },
+  pt: {
+    user: () => '331- Username ok, need password', ok: () => '230- Logged in', bad: () => '530- Login incorrect.', need: () => '530- Please login with USER and PASS.', utf8: () => null,
+    port: () => '200- PORT command successful.', list: () => '150- Opening data connection.', listEnd: () => '226- Transfer complete.',
+    retr: (n, s) => '150- Opening data connection for ' + n + ' (' + s + ' bytes).', stor: n => '150- Opening data connection for ' + n + '.', xfer: () => '226- Transfer complete.',
+    noFile: () => '550- No such file or directory.', perm: () => '550- Permission denied.', noCreate: () => '550- Permission denied.',
+    cwd: () => '250- Directory successfully changed.', noCwd: () => '550- No such directory.', pwd: p => '257- "' + p + '" is current directory.',
+    mkd: p => '257- "' + p + '" created.', noMkd: () => '550- Create directory operation failed.', dele: () => '250- Delete operation successful.', noDele: () => '550- Delete operation failed.',
+    rmd: () => '250- Remove directory operation successful.', noRmd: () => '550- Remove directory operation failed.', rnfr: () => '350- Ready for RNTO.', rnto: () => '250- Rename successful.', noRnfr: () => '550- RNFR command failed.', noRnto: () => '550- Rename failed.',
+    typeA: () => '200- Type set to A.', typeI: () => '200- Type set to I.', quit: () => '221- Service closing control connection.',
+  },
+};
+
+/* ===================== Server-PT (Packet Tracer style FTP service) ===================== */
+function ptDefaults() {
+  const t = Date.now();
+  return {
+    '/c1841-advipservicesk9-mz.124-15.T1.bin': { c: FTP.bin({ size: 33591768 }), t },
+    '/c2960-lanbasek9-mz.150-2.SE4.bin': { c: FTP.bin({ size: 4670455 }), t },
+    '/readme.txt': { c: 'Server FTP NetLab (Server-PT)\r\n\r\nAkun bawaan : cisco / cisco\r\nPerintah    : ftp <ip>, lalu dir / ls, get <file>, put <file>, quit / bye\r\nAkun, izin, dan daftar file diatur di tab Layanan > FTP.\r\n', t },
+  };
+}
+FTP.ptCfg = function (S) {
+  if (!S.svc) S.svc = {};
+  const C = S.svc.ftp || (S.svc.ftp = { on: true, users: [{ user: 'cisco', pass: 'cisco', perm: 'rwdnl' }], dirs: [], files: ptDefaults() });
+  if (!Array.isArray(C.users)) C.users = []; if (!Array.isArray(C.dirs)) C.dirs = []; if (!C.files || typeof C.files !== 'object') C.files = {};
+  return C;
+};
+function ptBackend(P, S) {
+  const C = FTP.ptCfg(S);
+  const can = (cn, k) => !!(cn.acct && String(cn.acct.perm || '').includes(k));
+  const isDir = p => p === '/' || C.dirs.includes(p) || C.dirs.some(x => x.startsWith(p + '/')) || Object.keys(C.files).some(f => f.startsWith(p + '/'));
+  return {
+    kind: 'pt', R: REPLIES.pt, banner: () => ['220- Welcome to PT Ftp server'],
+    login(cn, u, p) { const a = C.users.find(x => x.user === u && x.pass === p && x.user); if (!a) return { ok: false }; cn.acct = a; cn.root = '/'; cn.cwd = '/'; return { ok: true }; },
+    stat(cn, p) { if (isDir(p)) return { dir: true }; const f = C.files[p]; return f ? { dir: false, size: FTP.size(f.c), t: f.t } : null; },
+    list(cn, p) {
+      if (!can(cn, 'l')) return { err: 'perm' }; if (!isDir(p)) return { err: 'nf' };
+      const pre = p === '/' ? '/' : p + '/'; const dirs = new Set(); const out = [];
+      for (const x of C.dirs) if (x.startsWith(pre)) dirs.add(x.slice(pre.length).split('/')[0]);
+      for (const f of Object.keys(C.files)) if (f.startsWith(pre)) { const rest = f.slice(pre.length); if (rest.includes('/')) dirs.add(rest.split('/')[0]); else out.push({ name: rest, dir: false, size: FTP.size(C.files[f].c), t: C.files[f].t }); }
+      return { ok: true, items: [...dirs].filter(Boolean).map(n => ({ name: n, dir: true, size: 0, t: null })).concat(out) };
+    },
+    read(cn, p) { if (!can(cn, 'r')) return { err: 'perm' }; const f = C.files[p]; if (!f) return { err: 'nf' }; return { ok: true, data: f.c }; },
+    write(cn, p, data) { if (!can(cn, 'w')) return { err: 'perm' }; if (!isDir(parentOf(p)) || isDir(p)) return { err: 'create' }; C.files[p] = { c: data, t: Date.now() }; return { ok: true }; },
+    mkdir(cn, p) { if (!can(cn, 'w')) return { err: 'perm' }; if (isDir(p) || C.files[p] || !isDir(parentOf(p))) return { err: 'fail' }; C.dirs.push(p); return { ok: true }; },
+    del(cn, p) { if (!can(cn, 'd')) return { err: 'perm' }; if (!C.files[p]) return { err: 'nf' }; delete C.files[p]; return { ok: true }; },
+    rmdir(cn, p) { if (!can(cn, 'd')) return { err: 'perm' }; if (p === '/' || !isDir(p)) return { err: 'nf' }; if (Object.keys(C.files).some(f => f.startsWith(p + '/')) || C.dirs.some(x => x.startsWith(p + '/'))) return { err: 'notempty' }; C.dirs = C.dirs.filter(x => x !== p); return { ok: true }; },
+    rename(cn, a, b) {
+      if (!can(cn, 'n')) return { err: 'perm' }; if (!C.files[a] && !isDir(a)) return { err: 'nf' }; if (C.files[b] || isDir(b) || !isDir(parentOf(b))) return { err: 'fail' };
+      if (C.files[a]) { C.files[b] = C.files[a]; delete C.files[a]; return { ok: true }; }
+      C.dirs = C.dirs.map(x => x === a || x.startsWith(a + '/') ? b + x.slice(a.length) : x); if (!C.dirs.includes(b)) C.dirs.push(b);
+      for (const f of Object.keys(C.files)) if (f.startsWith(a + '/')) { C.files[b + f.slice(a.length)] = C.files[f]; delete C.files[f]; }
+      return { ok: true };
+    },
+  };
+}
+
+/* ===================== Debian 9: vsftpd / ProFTPD over the server's own filesystem ===================== */
+function debBackend(P, S, flavor, serverIp) {
+  const vs = flavor === 'vsftpd';
+  const conf = () => {
+    const kv = {}; const t = vs ? DEB.read(S, '/etc/vsftpd.conf') : DEB.read(S, '/etc/proftpd/proftpd.conf');
+    for (const l of String(t || '').split('\n')) { const m = vs ? l.trim().match(/^([a-z_]+)\s*=\s*(.*)$/i) : l.trim().match(/^([A-Za-z]+)\s+(.*)$/); if (m) kv[m[1].toLowerCase()] = m[2].trim(); }
+    return kv;
+  };
+  /* compiled-in vsftpd defaults when a key is missing from vsftpd.conf */
+  const yes = (kv, k, def) => kv[k] == null ? def : /^yes$/i.test(kv[k]);
+  const users = () => (S.os.users || []);
+  const real = (cn, vp) => cn.root === '/' ? vp : (vp === '/' ? cn.root : cn.root + vp);
+  const virt = (cn, rp) => cn.root === '/' ? rp : (rp === cn.root ? '/' : rp.startsWith(cn.root + '/') ? rp.slice(cn.root.length) : '/');
+  const node = rp => DEB.node(S, rp);
+  const canRead = (cn, rp) => cn.uid === 0 || !/^\/root(\/|$)|^\/etc\/shadow$/.test(rp);
+  const canWrite = (cn, rp) => {
+    if (vs && !yes(conf(), 'write_enable', false)) return false;
+    if (cn.anon) return false;
+    if (cn.uid === 0) return true;
+    return rp === cn.home || rp.startsWith(cn.home + '/') || rp.startsWith('/tmp/');
+  };
+  const ownerOf = rp => { const u = users().find(x => x.uid !== 0 && x.home && (rp === x.home || rp.startsWith(x.home + '/'))); return u ? { name: u.name, uid: u.uid } : { name: 'root', uid: 0 }; };
+  const fileTime = n => n.m || S.os.installed || S.os.boot || Date.now();
+  return {
+    kind: flavor, R: REPLIES[flavor],
+    banner: () => { if (vs) { const b = conf().ftpd_banner; return ['220 ' + (b || '(vsFTPd 3.0.3)')]; } return ['220 ProFTPD 1.3.5b Server (Debian) [::ffff:' + serverIp + ']']; },
+    login(cn, u, p) {
+      const kv = conf();
+      if (vs && (u === 'anonymous' || u === 'ftp')) {
+        if (!yes(kv, 'anonymous_enable', true)) return { ok: false };
+        const ar = kv.anon_root || '/srv/ftp'; DEB.mkdirP(S, ar);
+        Object.assign(cn, { anon: true, uid: 65534, home: ar, root: ar, cwd: '/', who: 'ftp' }); return { ok: true };
+      }
+      const x = users().find(y => y.name === u);
+      if (!x || !x.pw || x.pw !== p) return { ok: false };
+      if (x.uid === 0) return { ok: false };          /* root is listed in /etc/ftpusers (vsftpd) and RootLogin is off (ProFTPD) */
+      if (vs && !yes(kv, 'local_enable', false)) return { ok: false };
+      const home = x.home || '/home/' + x.name; DEB.mkdirP(S, home);
+      Object.assign(cn, { anon: false, uid: x.uid, home, who: x.name });
+      if (vs && yes(kv, 'chroot_local_user', false)) {
+        if (!yes(kv, 'allow_writeable_chroot', false)) return { ok: false, fatal: '500 OOPS: vsftpd: refusing to run with writable root inside chroot()' };
+        cn.root = home; cn.cwd = '/';
+      } else { cn.root = '/'; cn.cwd = home; }
+      return { ok: true };
+    },
+    stat(cn, p) { const rp = real(cn, p); const n = node(rp); if (!n) return null; return n.t === 'd' ? { dir: true, t: fileTime(n) } : { dir: false, size: FTP.size(n.c), t: fileTime(n) }; },
+    list(cn, p) {
+      const rp = real(cn, p); const n = node(rp); if (!n) return { err: 'nf' }; if (n.t !== 'd') return { ok: true, items: [{ name: baseName(p), dir: false, size: FTP.size(n.c), t: fileTime(n), own: ownerOf(rp) }] };
+      if (!canRead(cn, rp)) return { err: 'perm' };
+      const items = [];
+      for (const nm of DEB.list(S, n.path) || []) {
+        if (nm.startsWith('.')) continue;
+        const c = node(join(n.path, nm)); if (!c) continue;
+        items.push({ name: nm, dir: c.t === 'd', size: c.t === 'd' ? 4096 : FTP.size(c.c), t: fileTime(c), own: ownerOf(join(n.path, nm)) });
+      }
+      return { ok: true, items };
+    },
+    read(cn, p) { const rp = real(cn, p); const n = node(rp); if (!n || n.t !== 'f') return { err: 'nf' }; if (!canRead(cn, rp)) return { err: 'perm' }; return { ok: true, data: n.c }; },
+    write(cn, p, data) {
+      const rp = real(cn, p); if (vs && !yes(conf(), 'write_enable', false)) return { err: 'perm' };
+      const par = node(parentOf(rp)); if (!par || par.t !== 'd') return { err: 'create' };
+      const ex = node(rp); if (ex && ex.t === 'd') return { err: 'create' };
+      if (!canWrite(cn, rp)) return { err: vs ? 'create' : 'perm' };
+      DEB.write(S, rp, data); return { ok: true };
+    },
+    mkdir(cn, p) { const rp = real(cn, p); if (vs && !yes(conf(), 'write_enable', false)) return { err: 'perm' }; const par = node(parentOf(rp)); if (!par || par.t !== 'd' || node(rp) || !canWrite(cn, rp)) return { err: 'fail' }; DEB.mkdirP(S, rp); return { ok: true }; },
+    del(cn, p) { const rp = real(cn, p); if (vs && !yes(conf(), 'write_enable', false)) return { err: 'perm' }; const n = node(rp); if (!n || n.t === 'd') return { err: 'nf' }; if (!canWrite(cn, rp)) return { err: 'fail' }; DEB.rm(S, rp, false); return { ok: true }; },
+    rmdir(cn, p) {
+      const rp = real(cn, p); if (vs && !yes(conf(), 'write_enable', false)) return { err: 'perm' }; const n = node(rp); if (!n || n.t !== 'd' || p === '/') return { err: 'nf' };
+      if (!canWrite(cn, rp) || rp === cn.home) return { err: 'fail' }; if ((DEB.list(S, n.path) || []).length) return { err: 'notempty' }; DEB.rm(S, rp, false); return { ok: true };
+    },
+    rename(cn, a, b) {
+      const ra = real(cn, a), rb = real(cn, b); if (vs && !yes(conf(), 'write_enable', false)) return { err: 'perm' };
+      const n = DEB.node(S, ra, false); if (!n) return { err: 'nf' }; const par = node(parentOf(rb));
+      if (!par || par.t !== 'd' || node(rb) || !canWrite(cn, ra) || !canWrite(cn, rb)) return { err: 'fail' };
+      const fs = S.os.fs; for (const k of Object.keys(fs)) if (k === n.path || k.startsWith(n.path + '/')) { fs[rb + k.slice(n.path.length)] = fs[k]; delete fs[k]; }
+      return { ok: true };
+    },
+  };
+}
+
+/* ===================== MikroTik RouterOS: /file over FTP ===================== */
+function mtBackend(P, S) {
+  const R = S.ros; const MT = NL.MT;
+  const rows = () => { try { return MT.S.TB.file.rows(P, S); } catch (e) { return (R.file || []).slice(); } };
+  const find = p => rows().find(f => '/' + f.name === p);
+  const isDir = p => p === '/' || rows().some(f => ('/' + f.name === p && f.type === 'directory') || ('/' + f.name).startsWith(p + '/'));
+  const content = f => {
+    if (f.contents != null) return String(f.contents);
+    if (f.blob != null) return f.blob;
+    if (f.type === 'backup') return FTP.bin({ size: f.size || 0, mt: 'backup', data: f.data || null });
+    if (/\.(html?|js)$/.test(f.name)) return '<!-- ' + f.name + ' (RouterOS hotspot) — isi asli tidak disimulasikan NetLab -->\n';
+    return FTP.bin({ size: +f.size || 0 });
+  };
+  return {
+    kind: 'mikrotik', R: REPLIES.mikrotik, banner: () => ['220 ' + (R.identity || 'MikroTik') + ' FTP server (MikroTik ' + MT.VERSION + ') ready'],
+    login(cn, u, p) {
+      const x = (R.user || []).find(y => y.name === u && !y.disabled); if (!x || String(x.password || '') !== String(p || '')) return { ok: false };
+      const g = (R['user-group'] || []).find(y => y.name === x.group); const pol = g ? [].concat(g.policy || []) : [];
+      if (!pol.includes('ftp')) return { ok: false };
+      Object.assign(cn, { root: '/', cwd: '/', who: u, w: pol.includes('write') }); return { ok: true };
+    },
+    stat(cn, p) { if (isDir(p)) return { dir: true }; const f = find(p); return f ? { dir: false, size: FTP.size(content(f)) || +f.size || 0, t: f['creation-time'] } : null; },
+    list(cn, p) {
+      if (!isDir(p)) return { err: 'nf' };
+      const pre = p === '/' ? '' : p.slice(1) + '/'; const seen = new Set(); const items = [];
+      for (const f of rows()) {
+        if (!f.name.startsWith(pre) || f.name === pre.replace(/\/$/, '')) continue;
+        const rest = f.name.slice(pre.length); const top = rest.split('/')[0]; if (!top || seen.has(top)) continue;
+        const dir = rest.includes('/') || f.type === 'directory'; seen.add(top);
+        items.push({ name: top, dir, size: dir ? 0 : (+f.size || FTP.size(content(f))), t: f['creation-time'] || R.boot, own: { name: 'root', uid: 0 } });
+      }
+      return { ok: true, items };
+    },
+    read(cn, p) { const f = find(p); if (!f || f.type === 'directory') return { err: 'nf' }; return { ok: true, data: content(f) }; },
+    write(cn, p, data) {
+      if (!cn.w) return { err: 'perm' }; const par = parentOf(p); if (!isDir(par)) return { err: 'create' };
+      const name = p.slice(1); const ex = find(p); if (ex && (ex.sys || ex.type === 'directory')) return { err: 'perm' };
+      const m = FTP.meta(data); const ext = (name.split('.').length > 1 ? name.split('.').pop() : '').toLowerCase();
+      const f = { '.id': '*F' + Date.now().toString(16) + Math.floor(Math.random() * 99), name, size: FTP.size(data), 'creation-time': Date.now() };
+      if (m && m.mt === 'backup' && m.data) Object.assign(f, { type: 'backup', data: m.data });
+      else if (m) Object.assign(f, { type: ext ? '.' + ext + ' file' : 'file', blob: data });
+      else Object.assign(f, { type: ext === 'rsc' ? 'script' : ext === 'backup' ? 'backup' : ext ? '.' + ext + ' file' : 'file', contents: data });
+      R.file = (R.file || []).filter(x => x.name !== name); R.file.push(f);
+      if (MT.log) MT.log(S, 'system,info', name + ' uploaded by ' + cn.who + ' via ftp');
+      return { ok: true };
+    },
+    mkdir() { return { err: 'fail' }; },
+    del(cn, p) { if (!cn.w) return { err: 'perm' }; const f = find(p); if (!f || f.type === 'directory') return { err: 'nf' }; if (f.sys) return { err: 'perm' }; R.file = (R.file || []).filter(x => x !== f && x.name !== f.name); return { ok: true }; },
+    rmdir() { return { err: 'fail' }; },
+    rename(cn, a, b) { if (!cn.w) return { err: 'perm' }; const f = (R.file || []).find(x => '/' + x.name === a); if (!f) return { err: 'nf' }; if (find(b) || !isDir(parentOf(b))) return { err: 'fail' }; f.name = b.slice(1); return { ok: true }; },
+  };
+}
+
+/* ===================== connecting ===================== */
+function backendFor(P, S, ip) {
+  if (!S) return null;
+  if (S.type === 'server') { const C = FTP.ptCfg(S); return C.on ? ptBackend(P, S) : null; }
+  if (S.type === 'srvos' && S.os && S.os.kind === 'debian' && OS.ready(S)) {
+    const act = n => S.os.svc && S.os.svc[n] && S.os.svc[n].active;
+    if (act('vsftpd')) return debBackend(P, S, 'vsftpd', ip);
+    if (act('proftpd')) return debBackend(P, S, 'proftpd', ip);
+    return null;
+  }
+  if (S.type === 'mikrotik' && S.ros && !S.ros.off) return mtBackend(P, S);
+  return null;
+}
+/* open the control connection to target:21 from device fromId → {conn} | {err:'nx'|'nodns'|'refused'|'timeout'} */
+FTP.connect = function (P, fromId, target) {
+  const D = P.devices[fromId]; const host = String(target || '').trim();
+  if (!D || !host) return { err: 'nx' };
+  const r = NL.MAIL.resolve(P, D, host);
+  if (!r.ok) return { err: r.reason === 'nodns' ? 'nodns' : 'nx' };
+  const c = NL.MAIL.tcpOpen(P, fromId, r.ip, 21);
+  if (c.err) return { err: c.err, ip: r.ip };
+  const B = backendFor(P, c.S, r.ip);
+  if (!B) return { err: 'refused', ip: r.ip };
+  return { ok: true, conn: { P, fromId, S: c.S, B, ip: r.ip, host, logged: false, cwd: '/', root: '/', who: '' } };
+};
+/* the control connection is still usable (cable, IP, service, power) */
+FTP.alive = function (cn) {
+  const c = NL.MAIL.tcpOpen(cn.P, cn.fromId, cn.ip, 21);
+  if (c.err || c.S !== cn.S) return false;
+  const B = backendFor(cn.P, cn.S, cn.ip); return !!B && B.kind === cn.B.kind;
+};
+FTP.login = function (cn, u, p) {
+  const r = cn.B.login(cn, String(u || ''), String(p == null ? '' : p));
+  cn.logged = !!r.ok; if (r.ok) { cn.user = u; cn.start = cn.cwd; }
+  return { ok: !!r.ok, reply: r.ok ? cn.B.R.ok(u) : (r.fatal || cn.B.R.bad()), drop: !!r.fatal };
+};
+const changed = cn => { if (NL.UI && NL.UI.lib && NL.UI.lib.changed) NL.UI.lib.changed(); else if (NL.broadcast) NL.broadcast(cn.P); };
+const errReply = (cn, e, name, path, kind) => {
+  const R = cn.B.R;
+  if (e === 'perm') return R.perm(name);
+  if (kind === 'list' || kind === 'cwd') return R.noCwd(path || name);
+  if (kind === 'get') return R.noFile(name);
+  if (kind === 'put') return e === 'create' ? R.noCreate(name) : R.perm(name);
+  if (kind === 'mkdir') return R.noMkd(name);
+  if (kind === 'del') return R.noDele(name);
+  if (kind === 'rmdir') return R.noRmd(name);
+  if (kind === 'rename') return R.noRnto(name);
+  return R.perm(name);
+};
+FTP.list = function (cn, path) { const p = norm(cn.cwd, path); const r = cn.B.list(cn, p); if (r.err) return { err: r.err, reply: errReply(cn, r.err, path || p, p, 'list') }; r.items.sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })); return { ok: true, items: r.items, path: p }; };
+FTP.cd = function (cn, path) { const p = norm(cn.cwd, path); const s = cn.B.stat(cn, p); if (!s || !s.dir) return { err: 'nf', reply: cn.B.R.noCwd(path) }; const l = cn.B.list(cn, p); if (l.err === 'perm') return { err: 'perm', reply: cn.B.kind === 'vsftpd' ? cn.B.R.noCwd(path) : cn.B.R.perm(path) }; cn.cwd = p; return { ok: true, reply: cn.B.R.cwd(), path: p }; };
+FTP.get = function (cn, path) { const p = norm(cn.cwd, path); const r = cn.B.read(cn, p); if (r.err) return { err: r.err, reply: errReply(cn, r.err, path, p, 'get') }; return { ok: true, data: r.data, size: FTP.size(r.data), path: p, name: baseName(p) }; };
+FTP.put = function (cn, path, data) { const p = norm(cn.cwd, path); const r = cn.B.write(cn, p, String(data == null ? '' : data)); if (r.err) return { err: r.err, reply: errReply(cn, r.err, path, p, 'put') }; changed(cn); return { ok: true, path: p, size: FTP.size(data) }; };
+FTP.mkdir = function (cn, path) { const p = norm(cn.cwd, path); const r = cn.B.mkdir(cn, p); if (r.err) return { err: r.err, reply: r.err === 'perm' ? cn.B.R.perm(path) : cn.B.R.noMkd(path) }; changed(cn); return { ok: true, reply: cn.B.R.mkd(p), path: p }; };
+FTP.del = function (cn, path) { const p = norm(cn.cwd, path); const r = cn.B.del(cn, p); if (r.err) return { err: r.err, reply: r.err === 'perm' ? cn.B.R.perm(path) : cn.B.R.noDele(path) }; changed(cn); return { ok: true, reply: cn.B.R.dele() }; };
+FTP.rmdir = function (cn, path) { const p = norm(cn.cwd, path); const r = cn.B.rmdir(cn, p); if (r.err) return { err: r.err, reply: r.err === 'perm' ? cn.B.R.perm(path) : cn.B.R.noRmd(path) }; changed(cn); return { ok: true, reply: cn.B.R.rmd() }; };
+FTP.rename = function (cn, a, b) {
+  const pa = norm(cn.cwd, a), pb = norm(cn.cwd, b); if (!cn.B.stat(cn, pa)) return { err: 'nf', reply: cn.B.R.noRnfr(a), first: true };
+  const r = cn.B.rename(cn, pa, pb); if (r.err) return { err: r.err, reply: r.err === 'perm' ? cn.B.R.perm(b) : cn.B.R.noRnto(b) }; changed(cn); return { ok: true, reply: cn.B.R.rnto() };
+};
+FTP.stat = (cn, path) => cn.B.stat(cn, norm(cn.cwd, path));
+/* an ftp:// URL path is relative to the folder the server puts you in after login (like browsers and File Explorer) */
+FTP.abs = (cn, urlPath) => { const rel = String(urlPath || '/').replace(/^\/+/, ''); return rel ? norm(cn.start || '/', rel) : (cn.start || '/'); };
+
+/* ---------- listing formats ---------- */
+const p2 = n => String(n).padStart(2, '0');
+function lsDate(t) { const d = new Date(t || Date.now()); const old = Date.now() - d.getTime() > 180 * 864e5; return MON[d.getMonth()] + ' ' + p2(d.getDate()) + ' ' + (old ? ' ' + d.getFullYear() : p2(d.getHours()) + ':' + p2(d.getMinutes())); }
+function longLine(B, x) {
+  const mode = x.dir ? 'drwxr-xr-x' : '-rw-r--r--'; const own = x.own || { name: 'ftp', uid: 0 }; const size = x.dir ? 4096 : x.size;
+  if (B.kind === 'vsftpd') return mode + '    ' + (x.dir ? 2 : 1) + ' ' + String(own.uid).padEnd(8) + ' ' + String(own.uid).padEnd(8) + ' ' + String(size).padStart(12) + ' ' + lsDate(x.t) + ' ' + x.name;
+  if (B.kind === 'proftpd') return mode + '   ' + (x.dir ? 2 : 1) + ' ' + own.name.padEnd(8) + ' ' + own.name.padEnd(8) + ' ' + String(size).padStart(8) + ' ' + lsDate(x.t).replace(/ 0(\d) /, '  $1 ') + ' ' + x.name;
+  if (B.kind === 'mikrotik') return mode + '  1 root     root   ' + String(x.dir ? 0 : size).padStart(10) + ' ' + lsDate(x.t) + ' ' + x.name;
+  return mode + '   1 ftp      ftp    ' + String(x.dir ? 0 : size).padStart(10) + ' ' + lsDate(x.t) + ' ' + x.name;
+}
+FTP.longLine = longLine;
+const secsFor = n => Math.max(0.01, Math.min(9.99, n / 4.2e6));
+const waitFor = n => Math.round(Math.max(250, Math.min(1600, 250 + n / 30000)));
+
+/* ===================== command-line clients ===================== */
+/* local = { name, cwd(), lcd(path)→{ok,cwd}|{err}, read(name)→{ok,data}|{err:'nf'|'dir'}, write(name,data)→{ok}|{err} }
+   style 'win' = Windows ftp.exe, style 'pt' = Packet Tracer PC command prompt */
+FTP.client = function (P, dev, o) {
+  const win = o.style !== 'pt'; const local = o.local;
+  const st = { cn: null, ask: null, type: 'ascii' };
+  const child = { closed: false, literalQ: true };
+  const PR = win ? 'ftp> ' : 'ftp>';
+  child.prompt = () => st.ask ? st.ask.prompt : PR;
+  child.isPassword = () => !!(st.ask && st.ask.pw);
+  child.intro = () => ({ lines: [] });
+  child.help = () => null; child.complete = l => l;
+  child.dispose = () => {};
+  child.ctrlC = child.ctrlZ = () => { if (st.ask) { st.ask = null; return { items: [''] }; } st.cn = null; child.closed = true; return { items: ['^C'] }; };
+  const tok = line => (String(line).match(/"[^"]*"|\S+/g) || []).map(x => x.replace(/^"|"$/g, ''));
+
+  /* ----- connect + log in ----- */
+  function open(host, out) {
+    const items = out || [];
+    if (!win) items.push('Trying to connect...' + host);
+    const c = FTP.connect(P, dev.id, host);
+    if (c.err) {
+      if (win) items.push(c.err === 'nx' || c.err === 'nodns' ? 'Unknown host ' + host + '.' : '> ftp: connect :' + (c.err === 'refused' ? 'Connection refused' : 'Connection timed out'));
+      else { items.push('%Error opening ftp://' + host + '/ (' + (c.err === 'nx' || c.err === 'nodns' ? 'Host name lookup failed' : c.err === 'refused' ? 'Connection refused' : 'Timed out') + ')', '', '(Disconnecting from ftp server)'); child.closed = true; }
+      return items;
+    }
+    st.cn = c.conn; st.type = 'ascii';
+    items.push(win ? 'Connected to ' + host + '.' : 'Connected to ' + host);
+    st.cn.B.banner().forEach(x => items.push(x));
+    if (win) { const u8 = st.cn.B.R.utf8(); if (u8) items.push(u8); }
+    askUser();
+    return items;
+  }
+  function askUser(name) {
+    const host = st.cn.host;
+    const gotUser = (u, items) => {
+      st.ask = null; u = String(u || '').trim();
+      if (!u) { items.push(win ? 'Login failed.' : '530- Login incorrect.'); if (!win) bye(items); return; }
+      items.push(st.cn.B.R.user(u));
+      st.ask = { prompt: win ? 'Password:' : 'Password:', pw: true, fn: (p, it2) => {
+        st.ask = null;
+        if (!live(it2)) return;
+        const r = FTP.login(st.cn, u, p);
+        if (win) it2.push('');
+        it2.push(r.reply);
+        if (r.drop) { st.cn = null; if (win) it2.push('Connection closed by remote host.'); else bye(it2); return; }
+        if (!r.ok) { if (win) it2.push('Login failed.'); else bye(it2); return; }
+        if (!win) it2.push('(passive mode On)');
+      } };
+    };
+    if (name != null) { const items = []; gotUser(name, items); return items; }
+    st.ask = { prompt: win ? 'User (' + host + ':(none)): ' : 'Username:', fn: gotUser };
+    return [];
+  }
+  function live(items) {
+    if (!st.cn) { items.push(win ? 'Not connected.' : '%Error: not connected'); return false; }
+    if (!FTP.alive(st.cn)) { st.cn = null; items.push(win ? 'Connection closed by remote host.' : '%Error: connection to ftp server lost'); if (!win) { items.push('', '(Disconnecting from ftp server)'); child.closed = true; } return false; }
+    return true;
+  }
+  function logged(items) { if (!live(items)) return false; if (!st.cn.logged) { items.push(st.cn.B.R.need()); return false; } return true; }
+  /* Packet Tracer drops back to C:\> when the log-in fails */
+  function bye(items) { items.push('', '(Disconnecting from ftp server)'); st.cn = null; child.closed = true; }
+  const statLine = (n, dir) => 'ftp: ' + n + ' bytes ' + dir + ' in ' + secsFor(n).toFixed(2) + 'Seconds ' + (n / 1000 / secsFor(n)).toFixed(2) + 'Kbytes/sec.';
+  /* ask for missing arguments one prompt at a time, like ftp.exe does */
+  function ask(prompts, done, items) {
+    const got = [];
+    const next = it => {
+      if (got.length >= prompts.length) { done(got, it); return; }
+      st.ask = { prompt: prompts[got.length], fn: (v, it2) => { st.ask = null; v = String(v || '').trim(); if (!v && !got.length) return; got.push(v); next(it2); } };
+    };
+    next(items);
+  }
+
+  /* ----- commands ----- */
+  function listing(arg, long, items) {
+    if (!logged(items)) return;
+    const r = FTP.list(st.cn, arg || '');
+    const B = st.cn.B;
+    if (win) {
+      const port = B.R.port(); if (port) items.push(port);
+      if (r.err) { if (B.kind === 'vsftpd' && r.err === 'nf') { items.push(B.R.list(), '226 Transfer done (but failed to open directory).'); return; } items.push(r.reply); return; }
+      items.push(B.R.list());
+      const lines = r.items.map(x => long ? longLine(B, x) : x.name);
+      lines.forEach(x => items.push(x));
+      items.push(B.R.listEnd());
+      const n = lines.reduce((s, x) => s + x.length + 2, 0);
+      items.push(statLine(n, 'received'));
+      return;
+    }
+    if (r.err) { items.push('%Error listing ' + (arg || st.cn.cwd) + ' (' + (r.err === 'perm' ? 'Permission denied' : 'No such file or directory') + ')'); return; }
+    items.push('', 'Listing ' + (r.path === '/' ? '/ftp' : r.path) + ' directory from ' + st.cn.ip + ': ');
+    r.items.forEach((x, i) => items.push(long ? String(i).padEnd(4) + ': ' + (x.name + (x.dir ? '/' : '')).padEnd(50) + ' ' + (x.dir ? '<DIR>' : x.size) : x.name + (x.dir ? '/' : '')));
+  }
+  function get(remote, lname, items) {
+    if (!logged(items)) return;
+    const B = st.cn.B; const r = FTP.get(st.cn, remote);
+    const ln = lname || baseName(remote) || remote;
+    if (win) {
+      const port = B.R.port();
+      if (r.err) { if (port) items.push(port); items.push(r.reply); return; }
+      const w = local.write(ln, r.data);
+      if (w.err) { items.push('Error opening local file ' + ln + '.'); return; }
+      if (port) items.push(port);
+      items.push(B.R.retr(r.name, r.size), { wait: waitFor(r.size) }, B.R.xfer(), statLine(r.size, 'received'));
+      return;
+    }
+    items.push('', 'Reading file ' + remote + ' from ' + st.cn.ip + ': ');
+    if (r.err) { items.push('%Error ftp://' + st.cn.ip + '/' + remote + ' (No such file or directory Or Permission denied)'); return; }
+    const w = local.write(ln, r.data);
+    if (w.err) { items.push('%Error opening local file ' + ln); return; }
+    items.push('File transfer in progress...', { wait: waitFor(r.size) }, '', '[Transfer complete - ' + r.size + ' bytes]', '', r.size + ' bytes copied in ' + secsFor(r.size).toFixed(3) + ' secs (' + Math.round(r.size / secsFor(r.size)) + ' bytes/sec)');
+  }
+  function put(lname, remote, items) {
+    if (!logged(items)) return;
+    const B = st.cn.B; const lr = local.read(lname);
+    const rn = remote || baseName(String(lname).replace(/\\/g, '/'));
+    if (win) {
+      if (lr.err) { items.push(lname + ': File not found'); return; }
+      const port = B.R.port(); if (port) items.push(port);
+      const r = FTP.put(st.cn, rn, lr.data);
+      if (r.err) { items.push(r.reply); return; }
+      const n = FTP.size(lr.data);
+      items.push(B.R.stor(rn), { wait: waitFor(n) }, B.R.xfer(), statLine(n, 'sent'));
+      return;
+    }
+    if (lr.err) { items.push('%Error opening ' + lname + ' (No such file or directory)'); return; }
+    items.push('', 'Writing file ' + lname + ' to ' + st.cn.ip + ': ');
+    const r = FTP.put(st.cn, rn, lr.data);
+    if (r.err) { items.push('%Error ftp://' + st.cn.ip + '/' + rn + ' (No such file or directory Or Permission denied)'); return; }
+    const n = FTP.size(lr.data);
+    items.push('File transfer in progress...', { wait: waitFor(n) }, '', '[Transfer complete - ' + n + ' bytes]', '', n + ' bytes copied in ' + secsFor(n).toFixed(3) + ' secs (' + Math.round(n / secsFor(n)) + ' bytes/sec)');
+  }
+  const HELP_WIN = ['Commands may be abbreviated.  Commands are:', '', '!               delete          literal         prompt          send', '?               debug           ls              put             status', 'append          dir             mdelete         pwd             trace', 'ascii           disconnect      mdir            quit            type', 'bell            get             mget            quote           user', 'binary          glob            mkdir           recv            verbose', 'bye             hash            mls             remotehelp', 'cd              help            mput            rename', 'close           lcd             open            rmdir', ''];
+  const HELP_PT = ['', '\tcd \t', '\tdelete \t', '\tdir \t', '\tget \t', '\thelp \t', '\tls \t', '\tpassive\t', '\tput \t', '\tpwd \t', '\tquit / bye \t', '\trename \t', '\tuser \t'];
+  function run(line, items) {
+    const a = tok(line); if (!a.length) return;
+    let c = a[0].toLowerCase(); const x = a.slice(1);
+    if (c === 'login') c = 'user';
+    if (c === 'bye' || c === 'quit') { if (win) { if (st.cn) items.push(st.cn.B.R.quit()); } else items.push('', st.cn ? st.cn.B.R.quit() : '(Disconnecting from ftp server)'); st.cn = null; child.closed = true; return; }
+    if (c === '?' || c === 'help') { (win ? HELP_WIN : HELP_PT).forEach(y => items.push(y)); return; }
+    if (c === 'open' || (!win && c === 'ftp')) {
+      if (st.cn) { items.push(win ? 'Already connected to ' + st.cn.host + ', use disconnect first.' : '%Error: already connected'); return; }
+      if (!x[0]) { st.ask = { prompt: 'To ', fn: (v, it) => { st.ask = null; if (String(v).trim()) open(String(v).trim(), it); } }; return; }
+      open(x[0], items); if (x[1]) { const it = askUser(x[1]); it.forEach(y => items.push(y)); } return;
+    }
+    if (c === 'close' || c === 'disconnect') { if (!st.cn) { items.push('Not connected.'); return; } items.push(st.cn.B.R.quit()); st.cn = null; return; }
+    if (c === 'user') {
+      if (!live(items)) return;
+      if (!x[0]) { st.ask = { prompt: 'Username ', fn: (v, it) => { st.ask = null; askUser(v).forEach(y => it.push(y)); } }; return; }
+      if (x[1] != null) { items.push(st.cn.B.R.user(x[0])); const r = FTP.login(st.cn, x[0], x[1]); items.push(r.reply); if (r.drop) { st.cn = null; items.push('Connection closed by remote host.'); } else if (!r.ok) items.push('Login failed.'); return; }
+      askUser(x[0]).forEach(y => items.push(y)); return;
+    }
+    if (c === 'ls' || c === 'dir' || c === 'mls' || c === 'mdir') { listing(x.filter(y => !/^-/.test(y))[0], c === 'dir' || c === 'mdir' || x.includes('-l'), items); return; }
+    if (c === 'get' || c === 'recv') {
+      if (!st.cn) { items.push(win ? 'Not connected.' : '%Error: not connected'); return; }
+      if (!x[0]) { if (!win) { items.push('%Error: Usage get <file>'); return; } ask(['Remote file ', 'Local file '], (g, it) => get(g[0], g[1] || '', it), items); return; }
+      get(x[0], x[1], items); return;
+    }
+    if (c === 'put' || c === 'send') {
+      if (!st.cn) { items.push(win ? 'Not connected.' : '%Error: not connected'); return; }
+      if (!x[0]) { if (!win) { items.push('%Error: Usage put <file>'); return; } ask(['Local file ', 'Remote file '], (g, it) => put(g[0], g[1] || '', it), items); return; }
+      put(x[0], x[1], items); return;
+    }
+    if (c === 'cd' || c === 'cwd') {
+      if (!logged(items)) return;
+      if (!x[0]) { st.ask = { prompt: 'Remote directory ', fn: (v, it) => { st.ask = null; if (String(v).trim() && logged(it)) { const r = FTP.cd(st.cn, String(v).trim()); it.push(win ? r.reply : r.ok ? 'Working directory changed to ' + r.path + ' successfully' : '%Error: ' + r.reply); } } }; return; }
+      const r = FTP.cd(st.cn, x[0]); items.push(win ? r.reply : r.ok ? 'Working directory changed to ' + r.path + ' successfully' : '%Error: ' + r.reply); return;
+    }
+    if (c === 'cdup') { if (!logged(items)) return; const r = FTP.cd(st.cn, '..'); items.push(r.reply); return; }
+    if (c === 'pwd') { if (!logged(items)) return; items.push(win ? st.cn.B.R.pwd(st.cn.cwd) : 'Current working directory is ' + st.cn.cwd); return; }
+    if (c === 'lcd') {
+      const r = local.lcd ? local.lcd(x[0]) : { ok: true, cwd: local.cwd() };
+      items.push(r.err ? (x[0] || '') + ': File not found' : 'Local directory now ' + r.cwd + '.'); return;
+    }
+    if (c === 'mkdir' || c === 'mkd') { if (!logged(items)) return; if (!x[0]) { items.push(win ? 'Usage: mkdir directory-name' : '%Error: Usage mkdir <dir>'); return; } const r = FTP.mkdir(st.cn, x[0]); items.push(r.reply); return; }
+    if (c === 'rmdir' || c === 'rmd') { if (!logged(items)) return; if (!x[0]) { items.push(win ? 'Usage: rmdir directory-name' : '%Error: Usage rmdir <dir>'); return; } const r = FTP.rmdir(st.cn, x[0]); items.push(r.reply); return; }
+    if (c === 'delete' || c === 'del' || c === 'dele' || c === 'mdelete') {
+      if (!logged(items)) return; if (!x[0]) { items.push(win ? 'Usage: delete remote-file' : '%Error: Usage delete <file>'); return; }
+      const r = FTP.del(st.cn, x[0]);
+      if (win) items.push(r.reply); else { items.push('', 'Deleting file ' + x[0] + ' from ' + st.cn.ip + ': '); items.push(r.ok ? '[Deleted file ' + x[0] + ' successfully ]' : '%Error deleting file ' + x[0] + ' (No such file or directory Or Permission denied)'); }
+      return;
+    }
+    if (c === 'rename') {
+      if (!logged(items)) return; if (!x[0] || !x[1]) { items.push(win ? 'Usage: rename from-name to-name' : '%Error: Usage rename <old> <new>'); return; }
+      const r = FTP.rename(st.cn, x[0], x[1]);
+      if (win) { if (r.first) { items.push(r.reply); return; } items.push(st.cn.B.R.rnfr(), r.reply); }
+      else items.push('', 'Renaming ' + x[0] + ' to ' + x[1] + ' : ' + (r.ok ? '[OK]' : '%Error (No such file or directory Or Permission denied)'));
+      return;
+    }
+    if (c === 'ascii' || c === 'binary' || c === 'bin' || c === 'type') {
+      if (c === 'type' && !x[0]) { items.push('Using ' + st.type + ' mode to transfer files.'); return; }
+      const t = c === 'ascii' || /^a/i.test(x[0] || '') ? 'ascii' : 'binary';
+      if (!live(items)) return; st.type = t; items.push(t === 'ascii' ? st.cn.B.R.typeA() : st.cn.B.R.typeI()); return;
+    }
+    if (c === 'status') { items.push(st.cn ? 'Connected to ' + st.cn.host + '.' : 'Not connected.', 'Type: ' + st.type + '; Verbose: On ; Bell: Off ; Prompting: On ; Globbing: On', 'Debugging: Off ; Hash mark printing: Off .'); return; }
+    if (c === 'passive') { items.push(win ? 'Invalid command.' : '(passive mode On)'); return; }
+    if (c === 'verbose' || c === 'prompt' || c === 'hash' || c === 'bell' || c === 'glob' || c === 'debug' || c === 'trace') { items.push(c[0].toUpperCase() + c.slice(1) + ' mode On .'); return; }
+    items.push(win ? 'Invalid command.' : '%Invalid or non supported command.');
+  }
+  child.exec = function (line) {
+    const items = [];
+    if (st.ask) { const f = st.ask.fn; f(line, items); }
+    else run(line, items);
+    return { items: items.filter(y => y != null) };
+  };
+  const lines = [];
+  if (o.target) open(o.target, lines);
+  return { lines: lines.filter(y => y != null), child };
+};
+
+/* ---------- PC-PT local storage (flat "C:\" like Packet Tracer PCs) ---------- */
+FTP.ptFiles = function (dev) {
+  if (!dev.host) dev.host = {};
+  if (!dev.host.files || typeof dev.host.files !== 'object') dev.host.files = { 'sampleFile.txt': { c: 'Selamat datang di NetLab. Ini berkas contoh di C:\\ PC.\r\n', t: Date.now() } };
+  return dev.host.files;
+};
+FTP.ptLocal = function (dev) {
+  const F = () => FTP.ptFiles(dev);
+  const key = n => Object.keys(F()).find(k => k.toLowerCase() === String(n || '').replace(/^c:\\/i, '').toLowerCase());
+  return {
+    cwd: () => 'C:\\',
+    lcd: p => !p || /^c:\\?$/i.test(p) ? { ok: true, cwd: 'C:\\' } : { err: 'nf' },
+    read: n => { const k = key(n); return k ? { ok: true, data: F()[k].c } : { err: 'nf' }; },
+    write: (n, data) => { const nm = String(n || '').replace(/^c:\\/i, '').replace(/[\\/]/g, '_'); if (!nm) return { err: 'bad' }; const k = key(nm); if (k && k !== nm) delete F()[k]; F()[nm] = { c: data, t: Date.now() }; return { ok: true }; },
+  };
+};
+})();
 /* ===================== NetLab: PC / Laptop with installable client OS (Windows 11 / Ubuntu 24.04 LTS), UEFI + dual boot ===================== */
 (function () {
 const NL = globalThis.NL; const OS = NL.OS; const DEB = OS.DEB; const WIN = OS.WIN;
@@ -11639,7 +12238,7 @@ function HostShell(dev) {
     const cmd = args[0].toLowerCase();
     const nics = NL.hostNics(dev);
     if (cmd === 'help' || cmd === '?') {
-      o('Perintah yang tersedia:', '  arp -a / arp -d     tabel ARP', '  ipconfig [/all]     konfigurasi IP', '  ipconfig /renew     minta IP dari DHCP', '  ipconfig /release   lepas IP DHCP', '  nslookup <nama>     uji DNS', '  nslookup -type=mx <domain>', '  ping [-n N] <ip|nama>', '  tracert <ip|nama>', '  telnet <ip> [port]  (25 SMTP, 110 POP3, 143 IMAP)', '  ssh -l <user> <ip>', '  cls                 bersihkan layar', '');
+      o('Perintah yang tersedia:', '  arp -a / arp -d     tabel ARP', '  ipconfig [/all]     konfigurasi IP', '  ipconfig /renew     minta IP dari DHCP', '  ipconfig /release   lepas IP DHCP', '  nslookup <nama>     uji DNS', '  nslookup -type=mx <domain>', '  ping [-n N] <ip|nama>', '  tracert <ip|nama>', '  telnet <ip> [port]  (25 SMTP, 110 POP3, 143 IMAP)', '  ssh -l <user> <ip>', '  ftp <ip|nama>       klien FTP: login, dir/ls, get, put, cd, quit/bye', '  dir                 daftar file di C:\\ PC ini', '  type <file>         tampilkan isi file di C:\\', '  cls                 bersihkan layar', '');
     } else if (cmd === 'cls') { o({ clear: true }); }
     else if (cmd === 'ipconfig') {
       const a = (args[1] || '').toLowerCase();
@@ -11736,6 +12335,24 @@ function HostShell(dev) {
         return { items, noNewline: intro.noNewline };
       }
       o('');
+    } else if (cmd === 'ftp') {
+      if (!args[1]) { o('', 'Usage: ftp target', ''); return { items }; }
+      const r = NL.FTP.client(P, dev, { style: 'pt', local: NL.FTP.ptLocal(dev), target: args[1] });
+      r.lines.forEach(l => o(l));
+      if (r.child && !r.child.closed) { S.child = r.child; return { items }; }
+      o('');
+    } else if (cmd === 'dir') {
+      const F = NL.FTP.ptFiles(dev); const names = Object.keys(F).sort((a, b) => a.localeCompare(b));
+      const ts = t => { const x = new Date(t || Date.now()); let hh = x.getHours(); const ap = hh >= 12 ? 'PM' : 'AM'; hh = hh % 12 || 12; return (x.getMonth() + 1) + '/' + x.getDate() + '/' + x.getFullYear() + '   ' + hh + ':' + String(x.getMinutes()).padStart(2, '0') + ' ' + ap; };
+      o('', 'Volume in drive C has no label.', 'Volume Serial Number is 5E12-4AF3', 'Directory of C:\\', '');
+      let tot = 0;
+      for (const n of names) { const sz = NL.FTP.size(F[n].c); tot += sz; o(ts(F[n].t).padEnd(22) + String(sz).padStart(12) + '           ' + n); }
+      o(String(tot).padStart(18) + ' bytes' + String(names.length).padStart(11) + ' File(s)', '');
+    } else if (cmd === 'type') {
+      const F = NL.FTP.ptFiles(dev); const k = Object.keys(F).find(x => x.toLowerCase() === String(args[1] || '').replace(/^c:\\/i, '').toLowerCase());
+      if (!args[1]) o('The syntax of the command is incorrect.', '');
+      else if (!k) o('The system cannot find the file specified.', '');
+      else { NL.FTP.view(F[k].c).split(/\r?\n/).forEach(l => o(l)); o(''); }
     } else if (cmd === 'exit') { o(''); }
     else o('Invalid Command.', '');
     return { items };
@@ -12395,6 +13012,7 @@ function servicesPane(d) {
   el.append(h('div', { class: 'cfg' }, nav, main));
   let sel = 'DHCP';
   const svc = d.svc; const uid = d.id + '-sv-';
+  NL.FTP.ptCfg(d);
   function onoff(obj, label) {
     const id = uid + label;
     return h('div', { class: 'row' }, h('label', { class: 'toggle', for: id }, h('input', { type: 'checkbox', id, checked: obj.on, onchange: e => { obj.on = e.target.checked; changed(); } }), 'Layanan ' + (obj.on ? 'aktif' : 'mati')));
@@ -12402,7 +13020,7 @@ function servicesPane(d) {
   function draw() {
     nav.textContent = ''; main.textContent = '';
     nav.append(h('h4', { text: 'Layanan' }));
-    for (const k of ['DHCP', 'DNS', 'HTTP']) nav.append(h('button', { class: sel === k ? 'on' : '', onclick: () => { sel = k; draw(); } }, h('span', { class: 'led ' + (svc[k.toLowerCase()].on ? 'ok' : 'off') }), k));
+    for (const k of ['DHCP', 'DNS', 'HTTP', 'FTP']) nav.append(h('button', { class: sel === k ? 'on' : '', onclick: () => { sel = k; draw(); } }, h('span', { class: 'led ' + (svc[k.toLowerCase()].on ? 'ok' : 'off') }), k));
     if (sel === 'DHCP') {
       main.append(h('h3', { text: 'DHCP' }), onoff(svc.dhcp, 'dhcp'));
       const f = {}; const g = h('div', { class: 'fgrid' });
@@ -12427,6 +13045,29 @@ function servicesPane(d) {
       const tb = h('table', { class: 'grid' }, h('tr', null, h('th', { text: 'Nama' }), h('th', { text: 'Tipe' }), h('th', { text: 'Alamat' }), h('th')));
       for (const r of svc.dns.records) tb.append(h('tr', null, h('td', { text: r.name }), h('td', { text: 'A' }), h('td', { text: r.addr }), h('td', null, h('button', { class: 'icon-btn', onclick: () => { svc.dns.records = svc.dns.records.filter(x => x !== r); changed(); draw(); }, text: 'Hapus' }))));
       main.append(svc.dns.records.length ? tb : h('div', { class: 'muted', text: 'Belum ada record.' }));
+    } else if (sel === 'FTP') {
+      const C = NL.FTP.ptCfg(d);
+      main.append(h('h3', { text: 'FTP' }), onoff(C, 'ftp'));
+      const un = h('input', { class: 'inp', id: uid + 'fu', placeholder: 'cisco', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+      const pw = h('input', { class: 'inp', id: uid + 'fp', placeholder: 'cisco', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+      const PERM = [['w', 'Write'], ['r', 'Read'], ['d', 'Delete'], ['n', 'Rename'], ['l', 'List']];
+      const cb = {}; const perms = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' });
+      for (const [k, label] of PERM) { cb[k] = h('input', { type: 'checkbox', id: uid + 'fk' + k, checked: true }); perms.append(h('label', { for: uid + 'fk' + k, style: 'display:inline-flex;gap:5px;align-items:center' }, cb[k], label)); }
+      main.append(h('div', { class: 'fgrid' }, h('label', { for: uid + 'fu', text: 'Username' }), un, h('label', { for: uid + 'fp', text: 'Password' }), pw, h('span', { class: 'cap', text: 'Izin' }), perms), h('p', { class: 'muted', style: 'margin:4px 0 0;font-size:12px', text: 'W = Write (put), R = Read (get), D = Delete, N = Rename, L = List (dir/ls)' }));
+      const read = () => ({ user: un.value.trim(), pass: pw.value, perm: PERM.map(([k]) => cb[k].checked ? k : '').join('') });
+      const load = u => { un.value = u.user; pw.value = u.pass; for (const [k] of PERM) cb[k].checked = String(u.perm || '').includes(k); };
+      main.append(h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => { const u = read(); if (!u.user || !u.pass) { toast('Isi username dan password'); return; } if (C.users.some(x => x.user === u.user)) { toast('Username sudah ada. Pakai Simpan untuk mengubah.'); return; } C.users.push(u); changed(); draw(); }, text: 'Tambah' }),
+        h('button', { class: 'btn sec', onclick: () => { const u = read(); const i = C.users.findIndex(x => x.user === u.user); if (i < 0) { toast('Username "' + u.user + '" belum ada. Pakai Tambah.'); return; } if (!u.pass) { toast('Isi password'); return; } C.users[i] = u; changed(); draw(); toast('Akun FTP disimpan'); }, text: 'Simpan' })));
+      const tu = h('table', { class: 'grid' }, h('tr', null, ...['Username', 'Password', 'Izin', ''].map(t => h('th', { text: t }))));
+      for (const u of C.users) tu.append(h('tr', { style: 'cursor:pointer', onclick: e => { if (!e.target.closest('button')) load(u); } }, h('td', { text: u.user }), h('td', { text: u.pass }), h('td', { title: PERM.filter(([k]) => String(u.perm || '').includes(k)).map(([, l]) => l).join(', ') || 'tanpa izin', text: PERM.filter(([k]) => String(u.perm || '').includes(k)).map(([k]) => k.toUpperCase()).join('') || '-' }), h('td', null, h('button', { class: 'icon-btn', onclick: () => { C.users = C.users.filter(x => x !== u); changed(); draw(); }, text: 'Hapus' }))));
+      main.append(C.users.length ? h('div', { style: 'overflow:auto' }, tu) : h('div', { class: 'muted', text: 'Belum ada akun FTP.' }));
+      main.append(h('h4', { style: 'margin:14px 0 6px', text: 'File di server' }));
+      const names = Object.keys(C.files).sort((a, b) => a.localeCompare(b));
+      const tf = h('table', { class: 'grid' }, h('tr', null, ...['Nama file', 'Ukuran (byte)', ''].map(t => h('th', { text: t }))));
+      for (const n of names) tf.append(h('tr', null, h('td', { style: 'white-space:normal;word-break:break-all', text: n.replace(/^\//, '') }), h('td', { class: 'num', text: NL.FTP.size(C.files[n].c).toLocaleString('id-ID') }), h('td', null, h('button', { class: 'icon-btn', onclick: () => { delete C.files[n]; changed(); draw(); }, text: 'Hapus' }))));
+      main.append(names.length || C.dirs.length ? h('div', { style: 'overflow:auto' }, tf) : h('div', { class: 'muted', text: 'Belum ada file.' }));
+      main.append(h('p', { class: 'muted', style: 'margin-top:10px', text: 'Uji dari PC: Command Prompt → ftp <IP server>, login, lalu dir/ls, get <file>, put <file>, quit/bye. Di Windows 11 bisa juga lewat Command Prompt/PowerShell, atau ketik ftp://<IP server> di Edge maupun File Explorer.' }));
     } else {
       main.append(h('h3', { text: 'HTTP' }), onoff(svc.http, 'http'));
       const ta = h('textarea', { class: 'inp', id: uid + 'html', rows: 12, value: svc.http.html });
@@ -12519,6 +13160,7 @@ function helpDialog() {
     h('ul', null,
       h('li', { html: 'Ketuk router/switch untuk membuka tab <b>CLI</b> (gaya IOS) atau <b>Config</b>. Tombol <span class="kbd">?</span> dan <span class="kbd">Tab</span> bekerja seperti di IOS, singkatan seperti <span class="kbd">sh ip int br</span> diterima.' }),
       h('li', { html: 'Ketuk PC untuk <b>Desktop</b>: IP Configuration, Command Prompt (ping, tracert, ipconfig, telnet, ssh, nslookup), Web Browser, Terminal (lewat kabel console).' }),
+      h('li', { html: '<b>FTP:</b> Server-PT punya layanan FTP (tab <b>Layanan → FTP</b>, akun bawaan <span class="kbd">cisco</span> / <span class="kbd">cisco</span>, izin W R D N L). Dari Command Prompt PC: <span class="kbd">ftp 192.168.1.10</span>, login, lalu <span class="kbd">dir</span> / <span class="kbd">ls</span>, <span class="kbd">get file</span>, <span class="kbd">put file</span>, <span class="kbd">quit</span> / <span class="kbd">bye</span>. File di PC dilihat dengan <span class="kbd">dir</span> dan <span class="kbd">type file</span>. Server FTP lain: Debian 9 (<span class="kbd">apt-get install vsftpd</span> / proftpd-basic, login user Linux; upload perlu <span class="kbd">write_enable=YES</span> di /etc/vsftpd.conf) dan MikroTik (user admin, file backup/.rsc).' }),
       h('li', { html: 'Saat mengisi IP, panel <b>Rincian jaringan</b> menampilkan prefix, netmask, wildcard, network, broadcast, rentang host, jumlah host, dan bentuk biner. Aplikasi <b>Kalkulator IP</b> di Desktop membantu latihan subnetting.' }),
       h('li', { html: 'Alat <b>PDU</b> (amplop) mengirim ping cepat. Mode <b>Simulasi</b> menampilkan paket berjalan per perangkat.' }),
       h('li', { html: 'Pekerjaan tersimpan otomatis di perangkat ini. Gunakan <b>Ekspor</b> untuk mengumpulkan tugas atau pindah perangkat.' })),
@@ -12538,6 +13180,7 @@ function helpDialog() {
     h('ul', null,
       h('li', { html: '<b>PC OS</b> dan <b>Laptop OS</b> datang dengan disk kosong (NVMe, UEFI, Secure Boot, TPM 2.0). Di tab <b>Layar</b>, colokkan <b>flashdisk</b> Windows 11 atau Ubuntu, tekan <b>⏻ Nyalakan</b>, lalu instal seperti aslinya.' }),
       h('li', { html: 'Saat logo muncul: <span class="kbd">F2</span> = UEFI Setup (urutan boot, Secure Boot, TPM, Wi-Fi), <span class="kbd">F12</span> = Boot Menu (boot sekali dari flashdisk/OS lain). Tombolnya juga ada di bar atas layar.' }),
+      h('li', { html: '<b>FTP di Windows 11</b>: Command Prompt/PowerShell → <span class="kbd">ftp IP</span> (User, Password, lalu <span class="kbd">ls</span>, <span class="kbd">dir</span>, <span class="kbd">get</span>, <span class="kbd">put</span>, <span class="kbd">cd</span>, <span class="kbd">lcd</span>, <span class="kbd">mkdir</span>, <span class="kbd">delete</span>, <span class="kbd">bye</span>). Edge: ketik <span class="kbd">ftp://IP</span> (tetap ftp://, tidak jadi http://) untuk melihat daftar file; klik file teks untuk membaca, ⤓ untuk unduh ke Downloads. File Explorer: klik ikon di kiri address bar, ketik <span class="kbd">ftp://IP</span> → Log On As → buka folder, New folder, Rename, Delete, dan Copy/Paste file antara PC dan server FTP.' }),
       h('li', { html: '<b>Drive C: dan D: di Windows 11</b>: buka <b>File Explorer</b> → <b>This PC</b>. Buat drive D: lewat Disk Management (Shrink Volume C:, lalu klik kanan Unallocated → New Simple Volume). Folder baru: tombol <b>New → Folder</b>, klik kanan → New folder, atau <span class="kbd">mkdir</span> di Command Prompt (<span class="kbd">D:</span> untuk pindah drive). Isi drive D: tetap ada walau Windows diinstal ulang di C:.' }),
       h('li', { html: '<b>Dual boot</b>: pasang Windows dulu, kecilkan C: (Disk Management → Shrink Volume) atau langsung pilih <i>Install Ubuntu alongside Windows</i> di installer Ubuntu. GRUB lalu menampilkan Ubuntu dan Windows. Bila Windows dipasang setelah Ubuntu, Windows Boot Manager menjadi urutan pertama: perbaiki lewat UEFI → Boot atau <span class="kbd">sudo update-grub</span> setelah mengaktifkan <span class="kbd">GRUB_DISABLE_OS_PROBER=false</span>.' }),
       h('li', { html: 'Sebagai klien: DHCP otomatis (kabel atau Wi-Fi laptop), Terminal (Windows: <span class="kbd">ipconfig /all</span>, <span class="kbd">netsh</span>, PowerShell; Ubuntu: <span class="kbd">ip a</span>, <span class="kbd">nmcli</span>, <span class="kbd">resolvectl</span>), Edge/Firefox, Outlook/Thunderbird, SSH, dan join domain Active Directory (Windows 11 Pro).' })),
@@ -14489,7 +15132,9 @@ WX.classMask = classMask;
 function fmtDate(t) { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() + ' ' + d.toLocaleTimeString('en-US'); }
 WX.fmtDate = fmtDate;
 const DISP_SEG = { users: 'Users', windows: 'Windows', system32: 'System32', 'program files': 'Program Files', 'program files (x86)': 'Program Files (x86)', programdata: 'ProgramData', public: 'Public', desktop: 'Desktop', documents: 'Documents', downloads: 'Downloads', pictures: 'Pictures', music: 'Music', videos: 'Videos', inetpub: 'inetpub', administrator: 'Administrator' };
-WX.disp = (w, key) => (w.fnames && w.fnames[key]) || key.replace(/^%systemdrive%/, 'C:').split('\\').map((x, i) => i ? (DISP_SEG[x] || x) : x).join('\\');
+/* user profile folders keep their real capitalisation (C:\\Users\\Budi), like Windows */
+const profName = (w, x) => { for (const u of [].concat(w.users || [], Object.values(w.cached || {}))) if (u && u.profile && String(u.profile).toLowerCase() === x) return u.profile; return x; };
+WX.disp = (w, key) => (w.fnames && w.fnames[key]) || key.replace(/^%systemdrive%/, 'C:').split('\\').map((x, i, a) => i ? (DISP_SEG[x] || (i === 2 && a[1] === 'users' ? profName(w, x) : x)) : x).join('\\');
 WX.baseDirs = w => WIN.baseDirs(w);
 WX.dirExists = (w, k) => WIN.dirExists(w, k);
 WX.mkdir = (w, k, disp) => { w.dirs = w.dirs || []; const parts = k.split('\\'); for (let i = 1; i <= parts.length; i++) { const p = parts.slice(0, i).join('\\'); if (!WX.baseDirs(w).includes(p) && !w.dirs.includes(p)) w.dirs.push(p); } if (disp) { w.fnames = w.fnames || {}; w.fnames[k] = disp; } };
@@ -17859,7 +18504,7 @@ W11.joinFlow = function (D, domain, done) {
 
 /* ===================== Microsoft Edge ===================== */
 A.edge = { title: 'Microsoft Edge', icon: 'edge', single: false, w: 900, h: 580, cls: 'w11-edge', make(D, W, url0) {
-  const d = D.d; const tabs = []; let cur = null;
+  const d = D.d; const tabs = []; let cur = null; const creds = {};
   const tabBar = h('div', { class: 'xb-tabs' }); const view = h('div', { class: 'xb-view' });
   const url = h('input', { class: 'xb-url', 'aria-label': 'Address and search bar', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Search or enter web address' });
   const info = h('span', { class: 'xb-info' });
@@ -17874,13 +18519,14 @@ A.edge = { title: 'Microsoft Edge', icon: 'edge', single: false, w: 900, h: 580,
   function norm(v) {
     v = v.trim(); if (!v) return '';
     if (/^https?:\/\//i.test(v)) return v;
+    if (/^ftp:\/\//i.test(v)) return v;          /* FTP stays FTP: no http:// in front */
     if (/\s/.test(v) || (!/\./.test(v) && !/^localhost/i.test(v) && !/^\d+\.\d+\.\d+\.\d+/.test(v))) return 'http://www.bing.com/search?q=' + encodeURIComponent(v);
     return 'http://' + v;
   }
   function load(u, same) {
     const t = cur; u = norm(u); if (!u) return;
     if (!same && t.url) { t.back.push(t.url); t.fwd = []; }
-    t.url = u; t.title = NL.parseUrl(u).host; url.value = u; render(true);
+    t.url = u; t.title = /^ftp:\/\//i.test(u) ? (NL.FTP.parseUrl(u) || { host: u }).host : NL.parseUrl(u).host; url.value = u; render(true);
   }
   function hist(dir) { const t = cur; const from = dir < 0 ? t.back : t.fwd, to = dir < 0 ? t.fwd : t.back; if (!from.length) return; to.push(t.url); t.url = from.pop(); render(true); }
   function render(fetch) {
@@ -17889,6 +18535,10 @@ A.edge = { title: 'Microsoft Edge', icon: 'edge', single: false, w: 900, h: 580,
     if (!t.url) { t.el.textContent = ''; t.el.append(newTabPage()); W.setTitle('New tab - Microsoft Edge'); drawTabs(); return; }
     if (fetch === false) { W.setTitle(t.title + ' - Microsoft Edge'); return; }
     t.el.textContent = ''; t.el.append(h('div', { class: 'xb-load' }, h('div', { class: 'xb-spin' })));
+    if (/^ftp:\/\//i.test(t.url)) {
+      setTimeout(() => { const r = W11.ftpPage(D, t.el, t.url, { creds, nav: u => { if (cur === t) load(u); }, refresh: () => { if (cur === t) render(true); } }); t.title = r.title; drawTabs(); if (cur === t) W.setTitle(t.title + ' - Microsoft Edge'); }, 300);
+      return;
+    }
     setTimeout(() => { const fake = { get value() { return t.url; }, set value(v) { t.url = v; if (cur === t) url.value = v; } }; t.el.textContent = ''; const r = L().loadPage(t.el, d, fake, () => render(true), { style: 'edge' }); t.title = r && r.ok ? (r.title || NL.parseUrl(t.url).host) : NL.parseUrl(t.url).host; drawTabs(); if (cur === t) W.setTitle(t.title + ' - Microsoft Edge'); }, 380);
   }
   function newTabPage() {
@@ -17969,7 +18619,7 @@ function W11Shell(D, mode, admin) {
     if (cmd === 'exit') { S.closed = true; return { items }; }
     if (cmd === 'cls' || cmd === 'clear' || cmd === 'clear-host') return { items: [{ clear: true }] };
     if (cmd === 'help' || cmd === 'get-help' || cmd === '/?') {
-      o('Perintah yang disimulasikan (NetLab):', '  ipconfig [/all|/renew|/release|/flushdns]   hostname   whoami   ver   systeminfo', '  ping   tracert   nslookup [-type=mx]   arp -a   ssh user@ip   curl http://...', '  netsh interface ip set address "Ethernet" static IP MASK GATEWAY  |  ... dhcp', '  netsh interface ip set dns "Ethernet" static DNS  |  ... dhcp', '  dir   cd FOLDER   D:   mkdir NAMA   rmdir NAMA   type FILE   (drive C:, D:, ...)', '  netsh wlan show networks | show interfaces | connect name=SSID', '  netsh advfirewall firewall add rule name="ICMP" protocol=icmpv4:8,any dir=in action=allow', '  gpupdate /force   shutdown /r /t 0   shutdown /s /t 0', '  ncpa.cpl  sysdm.cpl  diskmgmt.msc  control  notepad  start msedge http://...');
+      o('Perintah yang disimulasikan (NetLab):', '  ipconfig [/all|/renew|/release|/flushdns]   hostname   whoami   ver   systeminfo', '  ping   tracert   nslookup [-type=mx]   arp -a   ssh user@ip   curl http://...', '  netsh interface ip set address "Ethernet" static IP MASK GATEWAY  |  ... dhcp', '  netsh interface ip set dns "Ethernet" static DNS  |  ... dhcp', '  dir   cd FOLDER   D:   mkdir NAMA   rmdir NAMA   type FILE   (drive C:, D:, ...)', '  ftp IP|NAMA  → login, ls, dir, get FILE, put FILE, cd, lcd, mkdir, delete, bye', '  explorer ftp://IP   start ftp://IP   (folder FTP di File Explorer)', '  netsh wlan show networks | show interfaces | connect name=SSID', '  netsh advfirewall firewall add rule name="ICMP" protocol=icmpv4:8,any dir=in action=allow', '  gpupdate /force   shutdown /r /t 0   shutdown /s /t 0', '  ncpa.cpl  sysdm.cpl  diskmgmt.msc  control  notepad  start msedge http://...');
       if (ps) o('  Get-NetIPAddress  Get-NetIPConfiguration  Get-NetAdapter  New-NetIPAddress  Set-NetIPInterface -Dhcp Enabled', '  Set-DnsClientServerAddress  Test-Connection  Test-NetConnection [-Port]  Resolve-DnsName', '  Rename-Computer -NewName X   Add-Computer -DomainName X   Restart-Computer   Set-NetConnectionProfile');
       o(''); return { items };
     }
@@ -18006,6 +18656,12 @@ function W11Shell(D, mode, admin) {
       if (sw && sw !== '/all') { o('', 'Error: unrecognized or incomplete command line.', '', 'USAGE:', '    ipconfig [/allcompartments] [/? | /all |', '                                 /renew [adapter] | /release [adapter] |', '                                 /flushdns | /displaydns | /registerdns ]', ''); return { items }; }
       ipconfig(sw, o); return { items };
     }
+    if (cmd === 'ftp') {
+      const tgt = args.filter(x => !/^-/.test(x))[0];
+      const r = NL.FTP.client(P(), d, { style: 'win', local: W11.ftpLocal(D, cwd, admin), target: tgt });
+      r.lines.forEach(x => o(x));
+      inner.child = r.child; return { items };
+    }
     if (cmd === 'hostname') { o(W.name); return { items }; }
     if (cmd === 'whoami') { const s = D.sess(); o((s.domain ? s.domain : W.name).toLowerCase() + '\\' + s.name.toLowerCase()); return { items }; }
     if (cmd === 'ver') { o('', 'Microsoft Windows [Version ' + COS.WINVER.ver + ']', ''); return { items }; }
@@ -18017,8 +18673,8 @@ function W11Shell(D, mode, admin) {
     if (cmd === 'restart-computer') { setTimeout(() => D.restart(), 500); return { items }; }
     if (cmd === 'stop-computer') { setTimeout(() => D.shutdown(), 500); return { items }; }
     const apps = { 'notepad': 'notepad', 'ncpa.cpl': 'ncpa', 'control': 'control', 'sysdm.cpl': 'sysdm', 'diskmgmt.msc': 'diskmgmt', 'firewall.cpl': 'fw', 'wf.msc': 'fw', 'msedge': 'edge', 'explorer': 'explorer', 'outlook': 'outlook', 'olk': 'outlook' };
-    if (apps[cmd]) { D.open(apps[cmd], cmd === 'notepad' && args[0] ? (/^[a-z]:/i.test(args[0]) ? args[0] : cwd + '\\' + args[0]) : cmd === 'msedge' ? args[0] : undefined); return { items }; }
-    if (cmd === 'start' || cmd === 'start-process') { const x = (args[0] || '').toLowerCase(); if (/^https?:|^www\./.test(x)) D.open('edge', args[0]); else if (apps[x.replace(/\.exe$/, '')]) D.open(apps[x.replace(/\.exe$/, '')], args[1]); else if (x.startsWith('ms-settings:')) D.open('settings', x.includes('network') ? 'network' : x.includes('about') ? 'about' : undefined); else if (x === 'powershell' || x === 'cmd') D.open('terminal', { mode: x === 'cmd' ? 'cmd' : 'ps' }); else o(ps ? 'Start-Process : This command cannot be run due to the error: The system cannot find the file specified.' : 'The system cannot find the file ' + (args[0] || '') + '.', ''); return { items }; }
+    if (apps[cmd]) { D.open(apps[cmd], cmd === 'notepad' && args[0] ? (/^[a-z]:/i.test(args[0]) ? args[0] : cwd + '\\' + args[0]) : cmd === 'msedge' ? args[0] : cmd === 'explorer' && args[0] ? (/^ftp:\/\//i.test(args[0]) ? args[0] : W11.FS.resolveIn(cwd, args[0] === '.' ? '' : args[0])) : undefined); return { items }; }
+    if (cmd === 'start' || cmd === 'start-process') { const x = (args[0] || '').toLowerCase(); if (/^ftp:\/\//.test(x)) D.open('explorer', args[0]); else if (/^https?:|^www\./.test(x)) D.open('edge', args[0]); else if (apps[x.replace(/\.exe$/, '')]) D.open(apps[x.replace(/\.exe$/, '')], args[1]); else if (x.startsWith('ms-settings:')) D.open('settings', x.includes('network') ? 'network' : x.includes('about') ? 'about' : undefined); else if (x === 'powershell' || x === 'cmd') D.open('terminal', { mode: x === 'cmd' ? 'cmd' : 'ps' }); else o(ps ? 'Start-Process : This command cannot be run due to the error: The system cannot find the file specified.' : 'The system cannot find the file ' + (args[0] || '') + '.', ''); return { items }; }
     if (cmd === 'powershell' && !ps) { D.open('terminal', { mode: 'ps', admin }); return { items }; }
     if (cmd === 'cmd' && ps) { D.open('terminal', { mode: 'cmd', admin }); return { items }; }
     if (cmd === 'curl' && ps && !/\.exe$/i.test(a[0]) || cmd === 'invoke-webrequest' || cmd === 'iwr' || cmd === 'wget' && ps) {
@@ -18350,6 +19006,7 @@ A.run = { title: 'Run', icon: 'run', w: 420, h: 210, make(D, W) {
     const m = map[lv.replace(/\.exe$/, '')];
     if (m) { W.close(); D.open(m[0], m[1]); return; }
     if (/^https?:\/\/|^www\./.test(lv)) { W.close(); D.open('edge', v); return; }
+    if (/^ftp:\/\//.test(lv)) { W.close(); D.open('explorer', v); return; }
     if (/^[a-z]:\\/i.test(v)) { W.close(); D.open('explorer', v); return; }
     D.msg(v, 'Windows cannot find \'' + v + '\'. Make sure you typed the name correctly, and then try again.', 'err');
   };
@@ -18388,7 +19045,11 @@ Object.assign(W11.I, {
   fwd: '<path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
   up: '<path d="M12 19V6M6.5 11.5L12 6l5.5 5.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   refresh: '<path d="M19 12a7 7 0 1 1-2-4.9" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M17.5 3.5V7.5H13.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  copy: '<rect x="8" y="8" width="11.5" height="12.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 8V5.3A1.8 1.8 0 0 0 13.7 3.5H6.3A1.8 1.8 0 0 0 4.5 5.3v9.4a1.8 1.8 0 0 0 1.8 1.8H8" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  paste: '<rect x="5" y="5" width="14" height="16" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="3" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 12h6M9 15.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
 });
+/* per-PC clipboard for File Explorer Copy/Paste (files only) */
+const CLIP = {};
 
 /* ---------- volumes (same lettering as Disk Management) ---------- */
 const FS = W11.FS = {};
@@ -18455,7 +19116,7 @@ FS.list = function (d, w, path) {
   return {
     loc: l,
     dirs: [...dirs].map(k => ({ key: k, name: nm(k), dir: true, t: T[k] || null, sys: l.sys && WIN.baseDirs(w).includes(k) })).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })),
-    files: files.map(k => ({ key: k, name: nm(k), size: String(filesOf(w, l)[k] || '').length, t: T[k] || null })).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })),
+    files: files.map(k => ({ key: k, name: nm(k), size: NL.FTP ? NL.FTP.size(filesOf(w, l)[k]) : String(filesOf(w, l)[k] || '').length, t: T[k] || null })).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })),
   };
 };
 /* write access rules (simplified Windows ACLs) */
@@ -18477,6 +19138,18 @@ function validName(name) {
   return null;
 }
 FS.validName = validName;
+/* write access for creating a file/folder inside folderPath: null | 'admin' | 'deny' | 'nodrive' */
+FS.guardIn = function (D, folderPath, isFile) { const l = loc(D.d, D.w(), folderPath); return l && !l.missing ? guard(D, l, l.key, isFile) : 'nodrive'; };
+/* "..\x", "x", "\x", "D:x" relative to a cmd-style current directory */
+FS.resolveIn = function (cwd, a) {
+  let x = String(a || '').replace(/^["']|["']$/g, '').replace(/\//g, '\\');
+  if (/^[a-z]:$/i.test(x)) return x.toUpperCase() + '\\';
+  if (/^[a-z]:\\/i.test(x)) return x;
+  if (x.startsWith('\\')) return cwd.slice(0, 2) + x;
+  const segs = cwd.replace(/\\$/, '').split('\\');
+  for (const s of x.split('\\').filter(Boolean)) { if (s === '..') { if (segs.length > 1) segs.pop(); } else if (s !== '.') segs.push(s); }
+  return segs.length === 1 ? segs[0] + '\\' : segs.join('\\');
+};
 FS.mkdir = function (d, w, dirPath, name) {
   const l = loc(d, w, dirPath); if (!l || l.missing) return { err: 'nodrive' };
   const k = childKey(l, l.key, name);
@@ -18540,6 +19213,12 @@ const ftype = name => { const e = (name.split('.').length > 1 ? name.split('.').
 A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, h: 560, cls: 'w11-fe', make(D, W, start) {
   const d = D.d; const w = () => D.w();
   let cur = null; const back = [], fwd = []; let sel = null; let filter = ''; let renaming = null; let tick = null; let lastSig = '';
+  /* FTP folders (ftp://host/path): one logged-in control connection per window */
+  let ftp = null; let ftpNote = '';
+  const PJ = () => NL.UI.P;
+  const isFtp = p => typeof p === 'string' && /^ftp:\/\//i.test(p);
+  const fpath = url => (NL.FTP.parseUrl(url) || { path: '/' }).path;
+  const A = p => NL.FTP.abs(ftp.conn, p);
   const quick = () => { const hm = D.home(); return [['Desktop', 'fdesk', hm + '\\Desktop'], ['Downloads', 'fdown', hm + '\\Downloads'], ['Documents', 'fdocs', hm + '\\Documents'], ['Pictures', 'fpics', hm + '\\Pictures'], ['Music', 'fmusic', hm + '\\Music'], ['Videos', 'fvids', hm + '\\Videos']]; };
   const tb = (icon, label, fn, o) => h('button', Object.assign({ type: 'button', class: 'fe-cb', onclick: fn, title: label, 'aria-label': label }, o || {}), ico(icon, 18), h('span', { text: label }));
   const bBack = h('button', { type: 'button', class: 'fe-nb', 'aria-label': 'Back', title: 'Back', onclick: () => { if (back.length) { fwd.push(cur); go(back.pop(), true); } } }, ico('back', 16));
@@ -18551,19 +19230,22 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
   const srch = h('input', { class: 'fe-search', type: 'search', 'aria-label': 'Search', placeholder: 'Search', autocomplete: 'off', oninput: () => { filter = srch.value.trim().toLowerCase(); drawMain(); } });
   const bNew = tb('newf', 'New', e => newMenu(e.currentTarget));
   const bRen = tb('rename', 'Rename', () => sel && cur !== 'pc' && cur !== 'home' && startRename(sel));
+  const bCopy = tb('copy', 'Copy', () => { const x = selItem(); if (x) copyItem(x, sel); });
+  const bPaste = tb('paste', 'Paste', () => paste());
   const bDel = tb('trash', 'Delete', () => sel && cur !== 'pc' && cur !== 'home' && del(sel));
   const nav = h('nav', { class: 'fe-nav', 'aria-label': 'Navigation pane' });
   const main = h('div', { class: 'fe-main', tabindex: '-1', oncontextmenu: e => { if (!e.target.closest('.fe-row,.fe-drive')) { e.preventDefault(); bgMenu(e); } } });
   const status = h('div', { class: 'fe-status' });
   W.body.append(
     h('div', { class: 'fe-top' }, bBack, bFwd, bUp, bRef, h('div', { class: 'fe-addrwrap' }, crumbs, addrIn), srch),
-    h('div', { class: 'fe-cmd' }, bNew, h('span', { class: 'fe-sep' }), bRen, bDel),
+    h('div', { class: 'fe-cmd' }, bNew, h('span', { class: 'fe-sep' }), bCopy, bPaste, bRen, bDel),
     h('div', { class: 'fe-body' }, nav, main), status);
   addrIn.addEventListener('keydown', e => { if (e.key === 'Enter') { const v = addrIn.value.trim(); addrIn.hidden = true; crumbs.hidden = false; openPath(v); } else if (e.key === 'Escape') { addrIn.hidden = true; crumbs.hidden = false; } });
   addrIn.addEventListener('blur', () => { addrIn.hidden = true; crumbs.hidden = false; });
   function editAddr() { crumbs.hidden = true; addrIn.hidden = false; addrIn.value = cur === 'pc' ? 'This PC' : cur === 'home' ? 'Home' : cur; addrIn.focus(); addrIn.select(); }
   function openPath(v) {
     if (!v) return; const lv = v.toLowerCase();
+    if (/^ftp:\/\//i.test(v)) { openFtp(v); return; }
     if (lv === 'this pc' || lv === 'computer') { go('pc'); return; }
     if (lv === 'home' || lv === 'quick access') { go('home'); return; }
     const sp = { desktop: 0, downloads: 1, documents: 2, pictures: 3, music: 4, videos: 5 }[lv]; if (sp != null) { go(quick()[sp][2]); return; }
@@ -18582,12 +19264,13 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
     return true;
   }
   function go(p, viaHist) {
-    if (p !== 'pc' && p !== 'home' && !access(p)) return;
+    if (p !== 'pc' && p !== 'home' && !isFtp(p) && !access(p)) return;
     if (!viaHist && cur && cur !== p) { back.push(cur); fwd.length = 0; }
     cur = p; sel = null; filter = ''; srch.value = ''; renaming = null; draw();
   }
   function up() {
     if (cur === 'pc' || cur === 'home') { go('pc'); return; }
+    if (isFtp(cur)) { const u = NL.FTP.parseUrl(cur); go(u.path === '/' ? 'pc' : NL.FTP.url(u.host, u.path.replace(/\/[^/]*$/, '') || '/')); return; }
     const l = loc(d, w(), cur); if (!l || l.missing) { go('pc'); return; }
     if (!l.segs.length) { go('pc'); return; }
     go(dispOf(w(), l, parentKey(l, l.key)));
@@ -18604,8 +19287,13 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
   }
   function setCrumbs() {
     crumbs.textContent = '';
-    const add = (label, target, icon) => { if (crumbs.childNodes.length) crumbs.append(h('span', { class: 'fe-chev', 'aria-hidden': 'true', text: '›' })); crumbs.append(h('button', { type: 'button', class: 'fe-crumb', onclick: e => { e.stopPropagation(); go(target); } }, icon ? ico(icon, 16) : null, label ? h('span', { text: label }) : null)); };
+    const add = (label, target, icon) => { if (crumbs.childNodes.length) crumbs.append(h('span', { class: 'fe-chev', 'aria-hidden': 'true', text: '›' })); crumbs.append(h('button', Object.assign({ type: 'button', class: 'fe-crumb', onclick: e => { e.stopPropagation(); if (!label && icon) editAddr(); else go(target); } }, !label && icon ? { 'aria-label': 'Edit address', title: 'Ketik alamat (C:\\..., ftp://...)' } : {}), icon ? ico(icon, 16) : null, label ? h('span', { text: label }) : null)); };
     if (cur === 'home') { add('Home', 'home', 'home'); return; }
+    if (isFtp(cur)) {
+      const u = NL.FTP.parseUrl(cur); add('', NL.FTP.url(u.host, '/'), 'netw'); add(u.host, NL.FTP.url(u.host, '/'));
+      let acc = ''; for (const sg of u.path.split('/').filter(Boolean)) { acc += '/' + sg; add(sg, NL.FTP.url(u.host, acc)); }
+      return;
+    }
     add('', 'pc', 'thispc'); add('This PC', 'pc');
     if (cur === 'pc') return;
     const l = loc(d, w(), cur); if (!l || l.missing) return;
@@ -18614,21 +19302,29 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
     for (const s of l.segs) { k = childKey(l, k, s); const disp = dispOf(w(), l, k); add(disp.split('\\').pop(), disp); }
   }
   function draw() {
-    if (cur !== 'pc' && cur !== 'home') { const l = loc(d, w(), cur); if (!l || l.missing || !isDir(w(), l, l.key)) cur = 'pc'; }
+    if (cur !== 'pc' && cur !== 'home' && !isFtp(cur)) { const l = loc(d, w(), cur); if (!l || l.missing || !isDir(w(), l, l.key)) cur = 'pc'; }
     lastSig = sig();
-    W.setTitle(cur === 'pc' ? 'This PC' : cur === 'home' ? 'Home' : (() => { const l = loc(d, w(), cur); return l.segs.length ? dispOf(w(), l, l.key).split('\\').pop() : FS.volName(l.v); })());
+    W.setTitle(cur === 'pc' ? 'This PC' : cur === 'home' ? 'Home' : isFtp(cur) ? (() => { const u = NL.FTP.parseUrl(cur); return u.path === '/' ? u.host : u.path.split('/').pop(); })() : (() => { const l = loc(d, w(), cur); return l.segs.length ? dispOf(w(), l, l.key).split('\\').pop() : FS.volName(l.v); })());
     bBack.disabled = !back.length; bFwd.disabled = !fwd.length; bUp.disabled = cur === 'pc';
     srch.placeholder = 'Search ' + (cur === 'pc' ? 'This PC' : cur === 'home' ? 'Home' : W.title);
     setCrumbs(); drawNav(); drawMain();
   }
   function items() {
     if (cur === 'pc' || cur === 'home') return [];
+    if (isFtp(cur)) return ftpItems().filter(x => !filter || x.name.toLowerCase().includes(filter));
     const r = FS.list(d, w(), cur); if (!r) return [];
     return r.dirs.concat(r.files).filter(x => !filter || x.name.toLowerCase().includes(filter));
   }
   function drawMain() {
+    const hadFocus = main.contains(document.activeElement);
+    drawMain0();
+    /* keep the keyboard in the list after a redraw (Copy, Paste, Delete, refresh) */
+    if (hadFocus && !renaming && !main.contains(document.activeElement)) { const r = main.querySelector('.fe-row.sel'); (r || main).focus({ preventScroll: true }); }
+  }
+  function drawMain0() {
     main.textContent = ''; const canEdit = cur !== 'pc' && cur !== 'home';
     bNew.disabled = !canEdit; bRen.disabled = !sel || !canEdit; bDel.disabled = !sel || !canEdit;
+    bCopy.disabled = !sel || !canEdit || !(selItem() && !selItem().dir); bPaste.disabled = !canEdit || !CLIP[d.id];
     if (cur === 'pc') {
       const vols = FS.vols(d).filter(v => !filter || FS.volName(v).toLowerCase().includes(filter));
       main.append(h('h3', { class: 'fe-h', text: 'Devices and drives' }));
@@ -18659,7 +19355,7 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
     const tbl = h('table', { class: 'fe-tbl' }, h('thead', null, h('tr', null, h('th', { text: 'Name' }), h('th', { text: 'Date modified' }), h('th', { text: 'Type' }), h('th', { text: 'Size' }))));
     const bd = h('tbody'); tbl.append(bd);
     for (const x of list) {
-      const path = FS.disp(d, w(), cur.replace(/\\$/, '') + '\\' + x.name);
+      const path = isFtp(cur) ? x.key : FS.disp(d, w(), cur.replace(/\\$/, '') + '\\' + x.name);
       const nameCell = h('td', { class: 'fe-name' }, ico(x.dir ? 'folder' : (/\.exe$/i.test(x.name) ? 'run' : 'txt'), 18));
       if (renaming === x.key) nameCell.append(renameBox(x, path)); else nameCell.append(h('span', { text: x.name }));
       const tr = h('tr', { class: 'fe-row' + (sel === path ? ' sel' : ''), tabindex: '0', 'data-name': x.name,
@@ -18670,13 +19366,14 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
         nameCell, h('td', { text: fmtTime(x.t) || (x.sys ? fmtTime(w().installed || 0) : '') }), h('td', { text: x.dir ? 'File folder' : ftype(x.name) }), h('td', { class: 'num', text: x.dir ? '' : fsize(x.size) }));
       bd.append(tr);
     }
-    if (!list.length) bd.append(h('tr', null, h('td', { colspan: 4, class: 'fe-empty', text: filter ? 'No items match your search.' : 'This folder is empty.' })));
+    if (!list.length) bd.append(h('tr', null, h('td', { colspan: 4, class: 'fe-empty', text: isFtp(cur) && ftpNote ? ftpNote : filter ? 'No items match your search.' : 'This folder is empty.' })));
     main.append(tbl);
-    status.textContent = list.length + ' item' + (list.length === 1 ? '' : 's') + (sel ? '    1 item selected' : '');
+    status.textContent = list.length + ' item' + (list.length === 1 ? '' : 's') + (sel ? '    1 item selected' : '') + (isFtp(cur) && ftp ? '    FTP: ' + ftp.host + ' (user: ' + ftp.user + ')' : '');
     const ri = main.querySelector('.fe-ren'); if (ri) { ri.focus(); const dot = ri.value.lastIndexOf('.'); ri.setSelectionRange(0, dot > 0 && !ri.dataset.dir ? dot : ri.value.length); }
   }
-  function dataBytes(v) { if (!v.p.data) return 0; return Object.values(v.p.data.files).reduce((s, t) => s + String(t || '').length, 0); }
-  function openItem(x, path) { if (x.dir) go(path); else openFile(path); }
+  function dataBytes(v) { if (!v.p.data) return 0; return Object.values(v.p.data.files).reduce((s, t) => s + (NL.FTP ? NL.FTP.size(t) : String(t || '').length), 0); }
+  function openItem(x, path) { if (x.dir) go(path); else if (isFtp(cur)) ftpOpenFile(x, path); else openFile(path); }
+  function selItem() { if (!sel || cur === 'pc' || cur === 'home') return null; return items().find(x => (isFtp(cur) ? x.key : FS.disp(d, w(), cur.replace(/\\$/, '') + '\\' + x.name)) === sel) || null; }
   function openFile(path) {
     if (/\.exe$/i.test(path)) { WX.runExe(D, path); return; }
     if (/\.html?$/i.test(path)) { D.open('notepad', path); return; }
@@ -18690,6 +19387,13 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
     fn();
   }
   function newFolder() {
+    if (isFtp(cur)) {
+      if (!ftpOk()) return;
+      const names = new Set(ftpItems().map(x => x.name.toLowerCase())); let name = 'New folder', i = 2; while (names.has(name.toLowerCase())) name = 'New folder (' + (i++) + ')';
+      const u = NL.FTP.parseUrl(cur); const abs = (u.path === '/' ? '' : u.path) + '/' + name;
+      const r = NL.FTP.mkdir(ftp.conn, A(abs)); if (r.err) { ftpErr(r.reply); return; }
+      sel = NL.FTP.url(u.host, abs); renaming = sel; drawMain(); return;
+    }
     withAccess(false, () => {
       const name = FS.uniqueName(d, w(), cur, 'New folder');
       const r = FS.mkdir(d, w(), cur, name); if (r.err) { D.msg('File Explorer', 'Folder tidak bisa dibuat.', 'err'); return; }
@@ -18697,6 +19401,7 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
     });
   }
   function newText() {
+    if (isFtp(cur)) return;
     withAccess(true, () => {
       const name = FS.uniqueName(d, w(), cur, 'New Text Document', '.txt');
       const r = FS.writeFile(d, w(), cur.replace(/\\$/, '') + '\\' + name, ''); if (r.err) return;
@@ -18704,6 +19409,7 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
     });
   }
   function startRename(path) {
+    if (isFtp(cur)) { sel = path; renaming = path; drawMain(); return; }
     const l = loc(d, w(), path); if (!l || l.missing) return;
     if (l.sys && WIN.baseDirs(w()).includes(l.key)) { D.msg('Folder Access Denied', 'You require permission from TrustedInstaller to make changes to this folder.', 'err'); return; }
     sel = path; renaming = l.key; drawMain();
@@ -18719,6 +19425,12 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
       renaming = null;
       if (!commitIt || v === x.name || !v) { drawMain(); return; }
       const bad = validName(v); if (bad && bad !== 'empty') { D.msg('Rename', bad, 'err'); drawMain(); return; }
+      if (isFtp(cur)) {
+        if (!ftpOk()) { drawMain(); return; }
+        const from = fpath(path); const to = (from.replace(/\/[^/]*$/, '') || '') + '/' + v;
+        const rr = NL.FTP.rename(ftp.conn, A(from), A(to)); if (rr.err) { ftpErr(rr.reply); drawMain(); return; }
+        sel = NL.FTP.url(ftp.host, to); drawMain(); return;
+      }
       const r = FS.rename(d, w(), path, v);
       if (r.err === 'exists') { D.msg(x.dir ? 'Rename Folder' : 'Rename File', 'There is already a ' + (x.dir ? 'folder' : 'file') + ' with the same name in this location.', 'warn'); drawMain(); return; }
       if (r.err) { D.msg('Rename', 'The action can\'t be completed.', 'err'); drawMain(); return; }
@@ -18732,6 +19444,15 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
     return h('span', { class: 'fe-renwrap' }, inpt, tip);
   }
   function del(path) {
+    if (isFtp(cur)) {
+      const x = items().find(y => y.key === path); if (!x || !ftpOk()) return;
+      D.msg(x.dir ? 'Delete Folder' : 'Delete File', 'Are you sure you want to permanently delete \'' + x.name + '\'?\n\nFile di server FTP langsung terhapus (tidak masuk Recycle Bin).', 'warn', [['Yes', () => {
+        const r = x.dir ? NL.FTP.rmdir(ftp.conn, A(fpath(path))) : NL.FTP.del(ftp.conn, A(fpath(path)));
+        if (r.err) { ftpErr(r.reply); return; }
+        sel = null; drawMain();
+      }, { pri: true }], ['No']]);
+      return;
+    }
     const l = loc(d, w(), path); if (!l || l.missing) return;
     if (l.sys && WIN.baseDirs(w()).includes(l.key)) { D.msg('Folder Access Denied', 'You require permission from TrustedInstaller to make changes to this folder.', 'err'); return; }
     const pl = loc(d, w(), cur); const g = pl && !pl.missing ? guard(D, pl, pl.key, false) : null;
@@ -18752,24 +19473,139 @@ A.explorer = { title: 'File Explorer', icon: 'explorer', single: false, w: 900, 
   }
   function away(e) { if (!e.target.closest('.fe-menu')) closeMenu(); }
   function closeMenu() { const m = W.el.querySelector('.fe-menu'); if (m) m.remove(); document.removeEventListener('pointerdown', away, true); }
-  function newMenu(btnEl) { const r = btnEl.getBoundingClientRect(); menuAt(r.left, r.bottom + 2, [['Folder', newFolder, 'folder'], ['Text Document', newText, 'txt']]); }
+  function newMenu(btnEl) { const r = btnEl.getBoundingClientRect(); menuAt(r.left, r.bottom + 2, isFtp(cur) ? [['Folder', newFolder, 'folder']] : [['Folder', newFolder, 'folder'], ['Text Document', newText, 'txt']]); }
   function bgMenu(e) {
     if (cur === 'pc' || cur === 'home') { menuAt(e.clientX, e.clientY, [['Refresh', () => draw(), 'refresh'], ['Disk Management', () => D.open('diskmgmt'), 'disk']]); return; }
-    menuAt(e.clientX, e.clientY, [['New folder', newFolder, 'folder'], ['New text document', newText, 'txt'], null, ['Refresh', () => draw(), 'refresh']]);
+    const pst = ['Paste', paste, 'paste', !CLIP[d.id]];
+    if (isFtp(cur)) { menuAt(e.clientX, e.clientY, [['New folder', newFolder, 'folder'], pst, null, ['Refresh', () => draw(), 'refresh']]); return; }
+    menuAt(e.clientX, e.clientY, [['New folder', newFolder, 'folder'], ['New text document', newText, 'txt'], pst, null, ['Refresh', () => draw(), 'refresh']]);
   }
-  function itemMenu(e, x, path) { menuAt(e.clientX, e.clientY, [['Open', () => openItem(x, path), x.dir ? 'folder' : 'txt'], x.dir ? null : ['Open with Notepad', () => D.open('notepad', path), 'note'], null, ['Rename', () => startRename(path), 'rename'], ['Delete', () => del(path), 'trash']].filter((v, i, a) => v !== null || (a[i - 1] && a[i - 1] !== null))); }
+  function itemMenu(e, x, path) {
+    if (isFtp(cur)) { menuAt(e.clientX, e.clientY, [['Open', () => openItem(x, path), x.dir ? 'folder' : 'txt'], x.dir ? null : ['Copy', () => copyItem(x, path), 'copy'], x.dir ? null : ['Download (salin ke Downloads)', () => ftpDownload(x, path, false), 'fdown'], null, ['Rename', () => startRename(path), 'rename'], ['Delete', () => del(path), 'trash']].filter((v, i, a) => v !== null || (a[i - 1] && a[i - 1] !== null))); return; }
+    menuAt(e.clientX, e.clientY, [['Open', () => openItem(x, path), x.dir ? 'folder' : 'txt'], x.dir ? null : ['Open with Notepad', () => D.open('notepad', path), 'note'], x.dir ? null : ['Copy', () => copyItem(x, path), 'copy'], null, ['Rename', () => startRename(path), 'rename'], ['Delete', () => del(path), 'trash']].filter((v, i, a) => v !== null || (a[i - 1] && a[i - 1] !== null)));
+  }
+  /* ----- FTP folders ----- */
+  function ftpErr(details) { D.msg('FTP Folder Error', 'An error occurred opening that folder on the FTP Server. Make sure you have permission to access that folder.\n\nDetails:\n' + details, 'err'); }
+  const netText = e => e === 'nx' || e === 'nodns' ? 'The server name or address could not be resolved' : e === 'refused' ? 'A connection with the server could not be established' : 'The operation timed out';
+  function ftpTry(host, user, pass) {
+    const c = NL.FTP.connect(PJ(), d.id, host); if (c.err) return { neterr: netText(c.err) };
+    const r = NL.FTP.login(c.conn, user, pass); if (!r.ok) return { err: r.reply };
+    return { ok: true, conn: c.conn };
+  }
+  /* the window's connection still works (cable, IP, server, service) */
+  function ftpOk() { if (ftp && NL.FTP.alive(ftp.conn)) return true; ftpErr('Koneksi ke server FTP terputus. Periksa kabel, alamat IP, dan layanan FTP di server, lalu buka lagi alamat ftp://.'); return false; }
+  function openFtp(url, viaHist) {
+    const u = NL.FTP.parseUrl(url); if (!u) { D.msg('File Explorer', 'Windows can\'t find \'' + url + '\'. Check the spelling and try again.', 'err'); return; }
+    const target = () => {
+      const st = NL.FTP.stat(ftp.conn, A(u.path));
+      if (!st) { ftpErr(NL.FTP.list(ftp.conn, A(u.path)).reply || '550 Failed to change directory.'); return; }
+      if (!st.dir) { go(NL.FTP.url(u.host, u.path.replace(/\/[^/]*$/, '') || '/'), viaHist); ftpOpenFile({ name: u.path.split('/').pop(), dir: false }, NL.FTP.url(u.host, u.path)); return; }
+      const l = NL.FTP.list(ftp.conn, A(u.path)); if (l.err) { ftpErr(l.reply); return; }
+      go(NL.FTP.url(u.host, u.path), viaHist);
+    };
+    if (ftp && ftp.host === u.host && (!u.user || u.user === ftp.user) && NL.FTP.alive(ftp.conn)) { target(); return; }
+    const first = ftpTry(u.host, u.user || 'anonymous', u.user ? u.pass : 'IEUser@');
+    if (first.neterr) { ftpErr(first.neterr); return; }
+    if (first.ok) { ftp = { host: u.host, conn: first.conn, user: u.user || 'anonymous' }; target(); return; }
+    logOn(u.host, u.user ? first.err : '', target);
+  }
+  function logOn(host, errText, then) {
+    const id = WX.uid('ftplog');
+    const un = WX.field(id + 'u', '', { class: 'fe-lf', 'aria-label': 'User name' });
+    const pw = WX.field(id + 'p', '', { type: 'password', class: 'fe-lf', 'aria-label': 'Password' });
+    const an = h('input', { type: 'checkbox', id: id + 'a', onchange: () => { un.disabled = pw.disabled = an.checked; if (an.checked) { un.value = 'anonymous'; pw.value = ''; } else { un.value = ''; un.focus(); } } });
+    const er = h('div', { class: 'fe-logerr', hidden: !errText, text: errText ? 'Details: ' + errText : '' });
+    let m = null;
+    const submit = () => {
+      const r = an.checked ? ftpTry(host, 'anonymous', 'IEUser@') : ftpTry(host, un.value.trim(), pw.value);
+      if (r.neterr) { setTimeout(() => ftpErr(r.neterr), 0); return true; }
+      if (!r.ok) { er.hidden = false; er.textContent = 'Details: ' + r.err; pw.value = ''; setTimeout(() => (an.checked ? an : pw).focus(), 0); return false; }
+      ftp = { host, conn: r.conn, user: an.checked ? 'anonymous' : un.value.trim() }; setTimeout(then, 0); return true;
+    };
+    pw.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (submit()) m.close(); } });
+    un.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pw.focus(); } });
+    const body = h('div', { class: 'fe-logon' },
+      h('div', { style: 'display:flex;gap:12px;align-items:flex-start' }, ico('netw', 34), h('div', null, h('p', { style: 'margin:0 0 6px', text: 'Either the server does not allow anonymous logins or the e-mail address was not accepted.' }), h('div', { class: 'fe-lrow' }, h('span', { text: 'FTP server:' }), h('b', { text: host })))),
+      h('div', { class: 'fe-lrow' }, h('label', { for: id + 'u', text: 'User name:' }), un),
+      h('div', { class: 'fe-lrow' }, h('label', { for: id + 'p', text: 'Password:' }), pw),
+      h('label', { class: 'fe-lchk', for: id + 'a' }, an, h('span', { text: 'Log on anonymously' })),
+      er,
+      h('p', { class: 'fe-lnote', text: 'FTP does not encrypt or encode passwords or data before sending them to the server. To protect the security of your passwords and data, use WebDAV instead.' }));
+    m = D.modal('Log On As', body, [['Log On', () => submit() ? undefined : false, { pri: true }], ['Cancel']], { width: 440 });
+    setTimeout(() => un.focus(), 40);
+  }
+  function ftpItems() {
+    ftpNote = '';
+    const u = NL.FTP.parseUrl(cur);
+    if (!ftp || ftp.host !== u.host) { ftpNote = 'Belum terhubung ke ' + u.host + '. Ketik alamat ftp:// lagi di address bar.'; return []; }
+    if (!NL.FTP.alive(ftp.conn)) { ftpNote = 'Koneksi ke server FTP terputus (kabel, IP, atau layanan FTP di server). Ketik alamat ftp:// lagi untuk menyambung ulang.'; return []; }
+    const r = NL.FTP.list(ftp.conn, A(u.path));
+    if (r.err) { ftpNote = r.reply; return []; }
+    return r.items.map(x => ({ key: NL.FTP.url(u.host, (u.path === '/' ? '' : u.path) + '/' + x.name), name: x.name, dir: x.dir, size: x.size, t: x.t }));
+  }
+  const downloads = () => D.home() + '\\Downloads';
+  /* copy a remote file into Downloads; replace an older copy with the same name (like a temp copy) unless asked to keep both */
+  function ftpDownload(x, path, thenOpen) {
+    if (!ftpOk()) return null;
+    const r = NL.FTP.get(ftp.conn, A(fpath(path))); if (r.err) { ftpErr(r.reply); return null; }
+    if (!FS.isDir(d, w(), downloads())) FS.mkdir(d, w(), D.home(), 'Downloads');
+    const name = thenOpen ? x.name : FS.uniqueName(d, w(), downloads(), x.name.replace(/(\.[^.]*)?$/, ''), (x.name.match(/\.[^.]*$/) || [''])[0]);
+    const dst = downloads() + '\\' + name;
+    const wr = FS.writeFile(d, w(), dst, r.data); if (wr.err) { D.msg('File Explorer', 'The file could not be copied to ' + downloads() + '.', 'err'); return null; }
+    D.changed(); status.textContent = '"' + x.name + '" diunduh ke ' + dst;
+    return dst;
+  }
+  function ftpOpenFile(x, path) {
+    const dst = ftpDownload(x, path, true); if (!dst) return;
+    if (NL.FTP.isTextName(x.name) && !NL.FTP.isBin(FS.readFile(d, w(), dst))) D.open('notepad', dst);
+    else D.msg('File Explorer', '"' + x.name + '" sudah disalin ke ' + dst + '.\n\nNetLab: berkas biner tidak bisa dibuka di simulator, tetapi bisa dipindah lagi (Copy/Paste atau put) ke server lain.', 'info');
+  }
+  /* ----- Copy / Paste (files), also between this PC and an FTP folder ----- */
+  function copyItem(x, path) {
+    if (!x || x.dir) { D.msg('File Explorer', 'NetLab: menyalin folder belum didukung. Salin file satu per satu.', 'info'); return; }
+    let data = null;
+    if (isFtp(cur)) { if (!ftpOk()) return; const r = NL.FTP.get(ftp.conn, A(fpath(path))); if (r.err) { ftpErr(r.reply); return; } data = r.data; }
+    else { data = FS.readFile(d, w(), path); if (data == null) return; }
+    CLIP[d.id] = { name: x.name, data, from: path };
+    status.textContent = '"' + x.name + '" disalin. Buka folder tujuan (di PC ini atau ftp://) lalu Paste (Ctrl+V).'; drawMain();
+  }
+  function paste() {
+    const c = CLIP[d.id]; if (!c || cur === 'pc' || cur === 'home') return;
+    if (isFtp(cur)) {
+      if (!ftpOk()) return;
+      const u = NL.FTP.parseUrl(cur); const abs = (u.path === '/' ? '' : u.path) + '/' + c.name;
+      const doPut = () => { const r = NL.FTP.put(ftp.conn, A(abs), c.data); if (r.err) { ftpErr(r.reply); return; } sel = NL.FTP.url(u.host, abs); drawMain(); };
+      const ex = NL.FTP.stat(ftp.conn, A(abs));
+      if (ex && ex.dir) { D.msg('Copy File', 'There is already a folder named \'' + c.name + '\' in this location.', 'err'); return; }
+      if (ex) { D.msg('Replace or Skip Files', 'The destination already has a file named "' + c.name + '".', 'warn', [['Replace the file in the destination', doPut, { pri: true }], ['Skip this file']]); return; }
+      doPut(); return;
+    }
+    withAccess(true, () => {
+      let name = c.name; let dst = cur.replace(/\\$/, '') + '\\' + name;
+      const write = () => { const r = FS.writeFile(d, w(), dst, c.data); if (r.err) { D.msg('File Explorer', 'The file could not be copied.', 'err'); return; } sel = FS.disp(d, w(), dst); D.changed(); drawMain(); };
+      if (FS.isDir(d, w(), dst)) { D.msg('Copy File', 'There is already a folder named \'' + name + '\' in this location.', 'err'); return; }
+      if (FS.isFile(d, w(), dst)) {
+        if (String(c.from).toLowerCase() === FS.disp(d, w(), dst).toLowerCase()) { const ext = (name.match(/\.[^.]*$/) || [''])[0]; name = FS.uniqueName(d, w(), cur, name.slice(0, name.length - ext.length) + ' - Copy', ext); dst = cur.replace(/\\$/, '') + '\\' + name; write(); return; }
+        D.msg('Replace or Skip Files', 'The destination already has a file named "' + name + '".', 'warn', [['Replace the file in the destination', write, { pri: true }], ['Skip this file']]); return;
+      }
+      write();
+    });
+  }
   W.el.addEventListener('keydown', e => {
     if (renaming) return;
     if (e.ctrlKey && e.shiftKey && (e.key === 'N' || e.key === 'n') && cur !== 'pc' && cur !== 'home') { e.preventDefault(); newFolder(); }
     else if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); up(); }
     else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); bBack.click(); }
     else if (e.key === 'F5') { e.preventDefault(); draw(); }
+    else if (e.ctrlKey && !e.shiftKey && (e.key === 'c' || e.key === 'C') && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { const x = selItem(); if (x && !x.dir) { e.preventDefault(); copyItem(x, sel); } }
+    else if (e.ctrlKey && !e.shiftKey && (e.key === 'v' || e.key === 'V') && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && CLIP[d.id] && cur !== 'pc' && cur !== 'home') { e.preventDefault(); paste(); }
   });
   /* drives appear/disappear when Disk Management changes the disk */
   tick = setInterval(() => { if (!W.el.isConnected) { clearInterval(tick); return; } if (sig() !== lastSig && !renaming) draw(); }, 1200);
   W.dispose = () => { clearInterval(tick); closeMenu(); };
-  if (start && start !== 'pc') { let p = String(start).replace(/^%systemdrive%/i, 'C:'); if (/^[a-z]:$/i.test(p)) p += '\\'; const l = loc(d, w(), p); cur = l && !l.missing && isDir(w(), l, l.key) ? dispOf(w(), l, l.key) : 'pc'; } else cur = 'pc';
+  if (start && start !== 'pc' && !isFtp(start)) { let p = String(start).replace(/^%systemdrive%/i, 'C:'); if (/^[a-z]:$/i.test(p)) p += '\\'; const l = loc(d, w(), p); cur = l && !l.missing && isDir(w(), l, l.key) ? dispOf(w(), l, l.key) : 'pc'; } else cur = 'pc';
   draw();
+  if (isFtp(start)) setTimeout(() => openFtp(start), 0);
   return { refresh: () => { if (!renaming) draw(); }, reopen: p => { if (p) openPath(p); } };
 } };
 
@@ -18780,7 +19616,7 @@ A.notepad = { title: 'Untitled - Notepad', icon: 'note', single: false, w: 680, 
   const ta = h('textarea', { spellcheck: 'false', style: 'flex:1;border:0;resize:none;padding:6px 8px;font:14px/1.45 Consolas,"Cascadia Mono","Courier New",monospace;outline:none;white-space:pre;overflow:auto;background:#fff;color:#1b1b1b', 'aria-label': 'Text editor' });
   ta.addEventListener('input', () => { if (!mod) { mod = true; title(); } });
   const mk = (t, items) => h('button', { type: 'button', text: t, onclick: () => { const m = D.modal(t, h('div', { style: 'display:flex;flex-direction:column;gap:4px' }, ...items.map(([l, fn]) => h('button', { type: 'button', class: 'wnlink', onclick: () => { m.close(); fn(); }, text: l }))), [['Close']], { width: 280 }); } });
-  W.body.append(h('div', { class: 'wn-menu' }, mk('File', [['New', () => { cur = null; ta.value = ''; mod = false; title(); }], ['Open...', openDlg], ['Save', save], ['Save As...', saveAs], ['Exit', () => W.close()]]), mk('Edit', [['Select All', () => { ta.focus(); ta.select(); }]]), mk('View', [['Word Wrap', () => { ta.style.whiteSpace = ta.style.whiteSpace === 'pre' ? 'pre-wrap' : 'pre'; }]])), ta);
+  W.body.append(h('div', { class: 'wn-menu' }, mk('File', [['New', () => { cur = null; ta.value = ''; ta.readOnly = false; mod = false; title(); }], ['Open...', openDlg], ['Save', save], ['Save As...', saveAs], ['Exit', () => W.close()]]), mk('Edit', [['Select All', () => { ta.focus(); ta.select(); }]]), mk('View', [['Word Wrap', () => { ta.style.whiteSpace = ta.style.whiteSpace === 'pre' ? 'pre-wrap' : 'pre'; }]])), ta);
   function title() { W.setTitle((mod ? '*' : '') + (cur ? cur.split('\\').pop() : 'Untitled') + ' - Notepad'); }
   function load(p) {
     const t = FS.readFile(d, w(), p);
@@ -18790,7 +19626,9 @@ A.notepad = { title: 'Untitled - Notepad', icon: 'note', single: false, w: 680, 
       D.msg('Notepad', 'Cannot find the ' + p + ' file.\n\nDo you want to create a new file?', 'warn', [['Yes', () => { const r = FS.writeFile(d, w(), p, ''); if (r.err) { D.msg('Notepad', 'Path does not exist.\nCheck the path and try again.', 'err'); return; } cur = FS.disp(d, w(), p); ta.value = ''; mod = false; title(); D.changed(); }, { pri: true }], ['No']]);
       return;
     }
-    cur = FS.disp(d, w(), p); ta.value = t; mod = false; title();
+    /* a binary file (e.g. a router .backup fetched over FTP) is shown, not edited, so saving can't corrupt it */
+    const bin = !!(NL.FTP && NL.FTP.isBin(t));
+    cur = FS.disp(d, w(), p); ta.value = bin ? NL.FTP.view(t) : t; ta.readOnly = bin; mod = false; title();
   }
   function write(p) {
     const l = loc(d, w(), p);
@@ -18891,7 +19729,7 @@ W11.fsCmd = function (D, cmd, args, al, ps, getCwd, setCwd, o, admin) {
   if (cmd === 'type' || cmd === 'cat' || cmd === 'get-content' || cmd === 'gc') {
     const f = args.filter(x => !x.startsWith('-'))[0]; if (!f) { o('The syntax of the command is incorrect.'); return true; }
     const t = FS.readFile(d, w, resolve(f)); if (t == null) { o(ps ? 'Get-Content : Cannot find path \'' + resolve(f) + '\' because it does not exist.' : 'The system cannot find the file specified.'); return true; }
-    t.split('\n').forEach(x => o(x)); return true;
+    (NL.FTP ? NL.FTP.view(t) : t).split('\n').forEach(x => o(x)); return true;
   }
   if (cmd === 'rmdir' || cmd === 'rd') {
     const f = args.filter(x => !x.startsWith('/'))[0]; if (!f) { o('The syntax of the command is incorrect.'); return true; }
@@ -18901,6 +19739,110 @@ W11.fsCmd = function (D, cmd, args, al, ps, getCwd, setCwd, o, admin) {
     L().changed(); return true;
   }
   return false;
+};
+
+/* ===================== FTP helpers for ftp.exe and Edge ===================== */
+/* local side of ftp.exe: its own current directory (lcd), files on C:, D:, ... with the same permissions as cmd */
+W11.ftpLocal = function (D, cwd0, admin) {
+  const d = D.d; let cwd = cwd0;
+  const full = n => FS.resolveIn(cwd, n);
+  return {
+    cwd: () => cwd,
+    lcd(p) {
+      if (!p) return { ok: true, cwd };
+      const f = full(p); if (!FS.isDir(d, D.w(), f)) return { err: 'nf' };
+      cwd = FS.disp(d, D.w(), f); if (/^[A-Z]:$/i.test(cwd)) cwd += '\\'; return { ok: true, cwd };
+    },
+    read(n) { const f = full(n); if (FS.isDir(d, D.w(), f)) return { err: 'dir' }; const t = FS.readFile(d, D.w(), f); return t == null ? { err: 'nf' } : { ok: true, data: t }; },
+    write(n, data) {
+      const f = full(n); const par = f.replace(/\\[^\\]*$/, ''); const parP = /^[a-z]:$/i.test(par) ? par + '\\' : par;
+      if (!FS.isDir(d, D.w(), parP) || FS.isDir(d, D.w(), f)) return { err: 'nodir' };
+      const g = FS.guardIn(D, parP, true); if (g === 'nodrive' || g === 'deny' || (g === 'admin' && !admin)) return { err: 'perm' };
+      const r = FS.writeFile(d, D.w(), f, data); if (r.err) return { err: r.err };
+      D.changed(); return { ok: true };
+    },
+  };
+};
+/* Edge: ftp://host/path → directory listing ("Index of /"), text files inline, other files downloaded */
+const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' kB' : (n / 1048576).toFixed(1) + ' MB';
+W11.ftpPage = function (D, el, url, ctx) {
+  const d = D.d; const u = NL.FTP.parseUrl(url);
+  el.textContent = '';
+  const page = h('div', { class: 'xb-ftp' }); el.append(page);
+  const fail = (code, head, msg) => { page.append(h('div', { class: 'xb-ftperr' }, h('h2', { text: head }), h('p', { text: msg }), h('p', { class: 'xb-ftpcode', text: code }))); return { title: u ? u.host : url }; };
+  if (!u) return fail('ERR_INVALID_URL', 'Hmmm… can\'t reach this page', 'Alamat FTP tidak valid. Contoh: ftp://192.168.1.10/');
+  const c = NL.FTP.connect(NL.UI.P, d.id, u.host);
+  if (c.err === 'nx' || c.err === 'nodns') return fail('DNS_PROBE_FINISHED_NXDOMAIN', 'Hmmm… can\'t reach this page', 'We can\'t find ' + u.host + '. Periksa ejaan nama server atau DNS server di PC ini.');
+  if (c.err === 'refused') return fail('ERR_CONNECTION_REFUSED', 'Hmmm… can\'t reach this page', u.host + ' refused to connect. (Layanan FTP di server belum aktif atau tidak terpasang.)');
+  if (c.err) return fail('ERR_CONNECTION_TIMED_OUT', 'Hmmm… can\'t reach this page', u.host + ' took too long to respond. (Periksa kabel, IP, gateway, dan firewall.)');
+  const cn = c.conn; const A = p => NL.FTP.abs(cn, p);
+  const saved = u.user ? { user: u.user, pass: u.pass } : ctx.creds[u.host];
+  const r0 = saved ? NL.FTP.login(cn, saved.user, saved.pass) : NL.FTP.login(cn, 'anonymous', 'chrome@example.com');
+  if (!r0.ok) {
+    if (saved && !u.user) delete ctx.creds[u.host];
+    page.append(h('div', { class: 'xb-ftpwait', text: 'Waiting for ' + u.host + '…' }));
+    signIn(u, r0.drop ? r0.reply : '', ctx);
+    return { title: u.host };
+  }
+  const st = NL.FTP.stat(cn, A(u.path));
+  if (!st) return fail('ERR_FTP_FILE_UNAVAILABLE', 'This page isn\'t working', 'File atau folder ' + u.path + ' tidak ada di server ' + u.host + '.');
+  if (!st.dir) {
+    const g = NL.FTP.get(cn, A(u.path));
+    if (g.err) return fail('ERR_ACCESS_DENIED', 'Access to ' + u.host + ' was denied', g.reply);
+    const name = u.path.split('/').pop();
+    if (NL.FTP.isTextName(name) && !NL.FTP.isBin(g.data)) { page.classList.add('xb-ftptext'); page.append(h('pre', { text: g.data })); return { title: name }; }
+    download(name, g.data); page.append(h('p', { class: 'xb-ftpwait', text: name + ' diunduh ke folder Downloads.' }));
+    return { title: name };
+  }
+  const L = NL.FTP.list(cn, A(u.path));
+  if (L.err) return fail('ERR_ACCESS_DENIED', 'Access to ' + u.host + ' was denied', L.reply);
+  const here = u.path === '/' ? '/' : u.path + '/';
+  page.append(h('h1', { text: 'Index of ' + here }));
+  if (u.path !== '/') page.append(h('a', { href: '#', class: 'xb-ftpup', onclick: e => { e.preventDefault(); ctx.nav(NL.FTP.url(u.host, u.path.replace(/\/[^/]*$/, '') || '/') + (u.path.replace(/\/[^/]*$/, '') ? '/' : '')); } }, h('span', { text: '⬑' }), h('span', { text: '[parent directory]' })));
+  const tb = h('table', { class: 'xb-ftptbl' }, h('thead', null, h('tr', null, h('th', { text: 'Name' }), h('th', { class: 'num', text: 'Size' }), h('th', { text: 'Date Modified' }), h('th'))));
+  const body = h('tbody'); tb.append(body);
+  for (const x of L.items) {
+    const abs = (u.path === '/' ? '' : u.path) + '/' + x.name; const link = NL.FTP.url(u.host, abs) + (x.dir ? '/' : '');
+    const open = e => { e.preventDefault(); if (x.dir || (NL.FTP.isTextName(x.name))) ctx.nav(link); else { const g = NL.FTP.get(cn, A(abs)); if (g.err) { D.msg('Microsoft Edge', g.reply, 'err'); return; } download(x.name, g.data); } };
+    const dl = x.dir ? null : h('button', { type: 'button', class: 'xb-ftpdl', title: 'Download', 'aria-label': 'Download ' + x.name, onclick: () => { const g = NL.FTP.get(cn, A(abs)); if (g.err) { D.msg('Microsoft Edge', g.reply, 'err'); return; } download(x.name, g.data); }, text: '⤓' });
+    body.append(h('tr', null, h('td', null, h('a', { href: '#', class: x.dir ? 'dir' : 'file', onclick: open, text: x.name + (x.dir ? '/' : '') })), h('td', { class: 'num', text: x.dir ? '' : kb(x.size) }), h('td', { text: x.t ? new Date(x.t).toLocaleString('en-US') : '' }), h('td', null, dl)));
+  }
+  if (!L.items.length) body.append(h('tr', null, h('td', { colspan: 4, class: 'xb-ftpempty', text: '(folder kosong)' })));
+  page.append(tb, h('p', { class: 'xb-ftpnote', text: 'Login sebagai ' + (cn.user || 'anonymous') + ' · ' + cn.B.banner()[0] }));
+  return { title: u.path === '/' ? u.host : u.path.split('/').pop() };
+
+  function download(name, data) {
+    const w = D.w(); const dir = D.home() + '\\Downloads';
+    if (!FS.isDir(d, w, dir)) FS.mkdir(d, w, D.home(), 'Downloads');
+    const ext = (name.match(/\.[^.]*$/) || [''])[0];
+    const nm = FS.uniqueName(d, w, dir, name.slice(0, name.length - ext.length), ext);
+    const r = FS.writeFile(d, w, dir + '\\' + nm, data); if (r.err) { D.msg('Microsoft Edge', 'Download failed.', 'err'); return; }
+    D.changed();
+    const old = el.querySelector('.xb-dlbar'); if (old) old.remove();
+    el.prepend(h('div', { class: 'xb-dlbar', role: 'status' }, ico('fdown', 18), h('span', { text: nm + ' — ' + kb(NL.FTP.size(data)) + ' — selesai diunduh ke Downloads' }), h('button', { type: 'button', onclick: () => D.open('explorer', dir), text: 'Open folder' }), h('button', { type: 'button', 'aria-label': 'Close', onclick: e => e.currentTarget.parentNode.remove(), text: '✕' })));
+  }
+  function signIn(u, note) {
+    const id = WX.uid('edgeftp');
+    const un = WX.field(id + 'u', '', { class: 'fe-lf', 'aria-label': 'Username' });
+    const pw = WX.field(id + 'p', '', { type: 'password', class: 'fe-lf', 'aria-label': 'Password' });
+    const er = h('div', { class: 'fe-logerr', hidden: !note, text: note || '' });
+    let m = null; let ok = false;
+    const submit = () => {
+      const c2 = NL.FTP.connect(NL.UI.P, d.id, u.host); if (c2.err) { ok = true; ctx.refresh(); return true; }
+      const r = NL.FTP.login(c2.conn, un.value.trim(), pw.value);
+      if (!r.ok) { er.hidden = false; er.textContent = r.reply; pw.value = ''; setTimeout(() => pw.focus(), 0); return false; }
+      ctx.creds[u.host] = { user: un.value.trim(), pass: pw.value }; ok = true; setTimeout(() => ctx.refresh(), 0); return true;
+    };
+    un.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pw.focus(); } });
+    pw.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (submit()) m.close(); } });
+    const body = h('div', { class: 'fe-logon' },
+      h('div', { class: 'fe-lrow' }, h('b', { text: 'ftp://' + u.host })),
+      h('p', { style: 'margin:0', text: 'Your connection to this site isn\'t private' }),
+      h('div', { class: 'fe-lrow' }, h('label', { for: id + 'u', text: 'Username' }), un),
+      h('div', { class: 'fe-lrow' }, h('label', { for: id + 'p', text: 'Password' }), pw), er);
+    m = D.modal('Sign in', body, [['Sign in', () => submit() ? undefined : false, { pri: true }], ['Cancel', () => { if (!ok) setTimeout(() => { el.textContent = ''; el.append(h('div', { class: 'xb-ftp' }, h('div', { class: 'xb-ftperr' }, h('h2', { text: 'Access to ' + u.host + ' was denied' }), h('p', { text: 'Server FTP ini meminta login (530 Login incorrect / anonymous tidak diizinkan). Muat ulang halaman untuk mencoba login lagi.' }), h('p', { class: 'xb-ftpcode', text: 'ERR_FTP_FAILED' })))); }, 0); }]], { width: 400 });
+    setTimeout(() => un.focus(), 40);
+  }
 };
 })();
 /* ===================== NetLab: Ubuntu 24.04 LTS (live USB + installer, GDM, GNOME desktop and apps) ===================== */
