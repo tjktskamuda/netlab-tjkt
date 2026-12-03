@@ -50,6 +50,13 @@ Alur kerjanya mirip Packet Tracer: susun topologi, sambung kabel, konfigurasi ro
   - **MikroTik**: `/ip service ftp`, file backup dan `.rsc` bisa diunduh lalu diunggah lagi (restore/import)
   - Klien: `ftp` di Command Prompt PC-PT dan di Command Prompt/PowerShell Windows 11 (login, `ls`, `dir`, `get`, `put`, `cd`, `lcd`, `mkdir`, `delete`, `rename`, `bye`)
   - Windows 11: Edge membuka `ftp://` (tanpa diubah ke http://) sebagai daftar file; File Explorer membuka `ftp://` (Log On As, folder, New folder, Rename, Delete, Copy/Paste antara PC dan server)
+- HTTPS, DNS & monitoring di Debian (untuk soal UKK):
+  - HTTPS Apache: `a2enmod ssl` (dengan dependensinya), situs `default-ssl` dengan sertifikat snakeoil, `make-ssl-cert`, `openssl` (`req -x509`, `genrsa`, `x509`, `rsa`, `s_client`); port 443 di `ss -tlnp`; `curl`/`wget` menolak sertifikat self-signed tanpa `-k`/`--no-check-certificate`; Edge dan Firefox menampilkan peringatan sertifikat dan detail sertifikat
+  - BIND: `acl`, `allow-query`, `allow-recursion`, `recursion no` diterapkan (klien di luar ACL mendapat *Query refused*), tercatat di syslog
+  - SNMP: `/snmp` dan `/snmp community` di MikroTik (CLI & Winbox), paket `snmp`/`snmpd` di Debian (`snmpwalk`, `snmpget`, `snmpgetnext`, `snmpbulkwalk`, `snmpd.conf` asli: agentAddress, view, rocommunity)
+  - MariaDB: klien `mysql` interaktif (CREATE DATABASE/USER, GRANT, SHOW, USE, SELECT user,host, `source`) dan impor `zcat … | mysql`
+  - **Zabbix 3.0**: `zabbix-server-mysql`, `zabbix-frontend-php`, `zabbix-agent`, `zabbix_get`; wizard instalasi web, login Admin/zabbix, Dashboard, Latest data, Triggers, Graphs, System information, Host groups, Templates, Hosts (interface agent/SNMP, template, macro), Items, Graphs (Y axis kiri/kanan), Users, Profile; ketersediaan ZBX/SNMP, LLD prosesor/memori/interface, data CPU & memori yang berubah dari waktu ke waktu
+  - `sed` lengkap (`s`, `d`, `p`, alamat baris/regex, `-i`, `-n`, `-E`), `free` dan `/system resource` memakai data CPU/memori yang sama
 - Mode Simulasi untuk melihat paket berjalan
 - Contoh lab siap pakai (termasuk MikroTik Internet Sekolah, Hotspot & Limit Bandwidth, Internet & Server Debian 9, Windows Server, Web & Mail Server, dan Klien Windows 11 & Ubuntu (Dual Boot)), simpan otomatis, ekspor/impor proyek (.json)
 - Bisa dipasang sebagai aplikasi dan dipakai tanpa internet
@@ -77,7 +84,7 @@ Setelah dipasang, buka aplikasi sekali saat online supaya semua berkas tersimpan
 
 ## Memperbarui aplikasi
 
-Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v12`) agar HP siswa ikut memperbarui salinan offline-nya.
+Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v13`) agar HP siswa ikut memperbarui salinan offline-nya.
 
 ## Struktur berkas
 
