@@ -1,7 +1,7 @@
 # NetLab TJKT
 
 Simulator jaringan untuk praktik Teknik Jaringan Komputer dan Telekomunikasi (TJKT) di SMK Negeri 1 Murung Pudak.
-Alur kerjanya mirip Packet Tracer: susun topologi, sambung kabel, konfigurasi router/switch lewat CLI gaya IOS atau router MikroTik lewat Winbox, instal Debian 9 atau Windows Server 2019 di server, instal Windows 11 / Ubuntu 24.04 (bisa dual boot) di PC dan laptop, lalu uji dengan ping, PDU, dan mode simulasi.
+Alur kerjanya mirip Packet Tracer: susun topologi, sambung kabel, konfigurasi router/switch lewat CLI gaya IOS atau router MikroTik lewat Winbox, instal Debian 12 atau Windows Server 2019 di server, instal Windows 11 / Ubuntu 24.04 (bisa dual boot) di PC dan laptop, lalu uji dengan ping, PDU, dan mode simulasi.
 
 **Buka aplikasi:** https://tjktskamuda.github.io/netlab-tjkt/
 
@@ -24,13 +24,13 @@ Alur kerjanya mirip Packet Tracer: susun topologi, sambung kabel, konfigurasi ro
   - Menu lain ditampilkan sesuai Winbox asli dengan keterangan "belum disimulasikan"
 - Internet (ISP): 4 port pelanggan dengan IP publik (DHCP atau statis), DNS publik 8.8.8.8, situs tiruan (google.com, detik.com, deb.debian.org, dll.), paket kecepatan, situs kustom, dan catatan paket IP privat yang ditolak karena belum NAT
 - Server OS (kosong saat ditambahkan), pilih DVD instalasi:
-  - **Debian 9**: installer mode teks (bahasa, lokasi, jaringan DHCP/manual, hostname, root & user, partisi, network mirror, tasksel, GRUB), lalu console dengan bash: nano, apt-get dari DVD/mirror, systemctl, ip/ifup, ping, nslookup/dig, curl, ssh, adduser, su/sudo; layanan bind9, isc-dhcp-server, apache2 (virtual host), openssh-server, dan lainnya. PC bisa SSH ke server.
+  - **Debian 12.15 "bookworm"** (kernel 6.1, kartu jaringan `enp0s3`): installer mode teks (bahasa, lokasi, jaringan DHCP/manual, hostname, root & user, partisi, network mirror, tasksel, GRUB), lalu console dengan bash: nano, apt/apt-get dari DVD/mirror, systemctl, journalctl (rsyslog tidak terpasang bawaan, seperti Debian 12 asli), ip (`-4`, `-br`)/ifup, ping, nslookup/dig, curl, ssh, adduser, su/sudo; layanan bind9, isc-dhcp-server, apache2 (virtual host), openssh-server, dan lainnya. PC bisa SSH ke server.
   - **Windows Server 2019**: Windows Setup (edisi, lisensi, disk, password Administrator), layar kunci, desktop; Server Manager, Add Roles and Features, IP statis lewat Network Connections, Windows Firewall, Command Prompt & PowerShell; konsol DHCP (scope, exclusion, reservation, options), DNS Manager (zona, A, CNAME, MX, PTR, forwarder), IIS Manager (situs, binding host name), AD DS (promote domain controller) dan Active Directory Users and Computers
 - Web server:
-  - **Debian**: apache2 (virtual host `ServerName`/`ServerAlias`, `Alias`, a2ensite/a2enconf/a2enmod) atau nginx (`server_name`, `root`, `autoindex`); PHP 7.0 (subset: echo, variabel, `$_SERVER`, fungsi string/tanggal, `phpinfo()`), daftar isi folder, halaman galat 403/404 asli; uji dengan Web Browser PC, `curl`, dan `wget`
+  - **Debian**: apache2 (virtual host `ServerName`/`ServerAlias`, `Alias`, a2ensite/a2enconf/a2enmod) atau nginx (`server_name`, `root`, `autoindex`); PHP 8.2 (subset: echo, variabel, `$_SERVER`, fungsi string/tanggal, `phpinfo()`), daftar isi folder, halaman galat 403/404 asli; uji dengan Web Browser PC, `curl`, dan `wget`
   - **Windows Server**: IIS (situs, binding host name, Default Document, Directory Browsing, galat 403.14/404.0/404.3)
 - Mail server:
-  - **Debian**: Postfix (dialog debconf saat instal dan `dpkg-reconfigure postfix`, `main.cf`, `postconf`, `mailq`, `/var/log/mail.log`), Dovecot IMAP/POP3, `mail`/`sendmail`, uji manual `telnet IP 25`, serta webmail Roundcube (dbconfig dengan MariaDB, `/etc/roundcube/config.inc.php`, Alias Apache)
+  - **Debian**: Postfix (dialog debconf saat instal dan `dpkg-reconfigure postfix`, `main.cf`, `postconf`, `mailq`, `journalctl -u postfix`, atau `/var/log/mail.log` setelah `apt install rsyslog`), Dovecot IMAP/POP3, `mail`/`sendmail`, uji manual `telnet IP 25`, serta webmail Roundcube (dbconfig dengan MariaDB, `/etc/roundcube/config.inc.php`, Alias Apache)
   - **Windows Server**: unduh dan instal hMailServer (perlu fitur .NET Framework 3.5), hMailServer Administrator (domain, akun, alias, protokol SMTP/POP3/IMAP, IP Ranges & SMTP AUTH, Diagnostics), aturan Windows Firewall untuk port 25/110/143, fitur Telnet Client
   - Record MX di DNS (bind9 maupun DNS Manager) dipakai untuk kirim email antar-server dan antar-domain
   - Aplikasi **Email** di Desktop PC/Laptop (gaya Thunderbird/Outlook: akun IMAP/POP3, SMTP AUTH, kirim, terima, balas, hapus)
@@ -52,13 +52,13 @@ Alur kerjanya mirip Packet Tracer: susun topologi, sambung kabel, konfigurasi ro
   - Windows 11: Edge membuka `ftp://` (tanpa diubah ke http://) sebagai daftar file; File Explorer membuka `ftp://` (Log On As, folder, New folder, Rename, Delete, Copy/Paste antara PC dan server)
 - HTTPS, DNS & monitoring di Debian (untuk soal UKK):
   - HTTPS Apache: `a2enmod ssl` (dengan dependensinya), situs `default-ssl` dengan sertifikat snakeoil, `make-ssl-cert`, `openssl` (`req -x509`, `genrsa`, `x509`, `rsa`, `s_client`); port 443 di `ss -tlnp`; `curl`/`wget` menolak sertifikat self-signed tanpa `-k`/`--no-check-certificate`; Edge dan Firefox menampilkan peringatan sertifikat dan detail sertifikat
-  - BIND: `acl`, `allow-query`, `allow-recursion`, `recursion no` diterapkan (klien di luar ACL mendapat *Query refused*), tercatat di syslog
-  - SNMP: `/snmp` dan `/snmp community` di MikroTik (CLI & Winbox), paket `snmp`/`snmpd` di Debian (`snmpwalk`, `snmpget`, `snmpgetnext`, `snmpbulkwalk`, `snmpd.conf` asli: agentAddress, view, rocommunity)
-  - MariaDB: klien `mysql` interaktif (CREATE DATABASE/USER, GRANT, SHOW, USE, SELECT user,host, `source`) dan impor `zcat … | mysql`
-  - **Zabbix 3.0**: `zabbix-server-mysql`, `zabbix-frontend-php`, `zabbix-agent`, `zabbix_get`; wizard instalasi web, login Admin/zabbix, Dashboard, Latest data, Triggers, Graphs, System information, Host groups, Templates, Hosts (interface agent/SNMP, template, macro), Items, Graphs (Y axis kiri/kanan), Users, Profile; ketersediaan ZBX/SNMP, LLD prosesor/memori/interface, data CPU & memori yang berubah dari waktu ke waktu
+  - BIND: `acl`, `allow-query`, `allow-recursion`, `recursion no` diterapkan (klien di luar ACL mendapat *Query refused*), tercatat di `journalctl -u named`
+  - SNMP: `/snmp` dan `/snmp community` di MikroTik (CLI & Winbox), paket `snmp`/`snmpd` di Debian (`snmpwalk`, `snmpget`, `snmpgetnext`, `snmpbulkwalk`, `snmpd.conf` Net-SNMP 5.9 asli: agentaddress, view, rocommunity)
+  - MariaDB 10.11: klien `mysql` interaktif (CREATE DATABASE/USER, GRANT, SHOW, USE, SELECT user,host, `source`) dan impor `zcat … | mysql`
+  - **Zabbix 6.0 LTS**: dari repositori Debian 12 (`zabbix-server-mysql`, `zabbix-frontend-php`, `zabbix-agent`, impor `{schema,images,data}.sql.gz`, `a2enconf zabbix-frontend-php`) atau dari repo resmi repo.zabbix.com (`zabbix-release_6.0-5+debian12_all.deb`, `zabbix-apache-conf`, `zabbix-sql-scripts`); `zabbix_get`; wizard instalasi 6.0, login Admin/zabbix, tampilan 6.0 dengan menu samping (bisa dilipat di HP): Global view, Problems, Hosts, Latest data, Graphs, System information, Host groups, Templates (Linux by Zabbix agent, Mikrotik by SNMP, Generic by SNMP, ICMP Ping), Hosts (dialog host: interface agent/SNMP, template, grup baru, macro, tag), Items (preprocessing), Triggers, Graphs (Y axis kiri/kanan), Users, User settings; ketersediaan ZBX/SNMP, LLD prosesor/memori/interface, data CPU & memori yang berubah dari waktu ke waktu
   - `sed` lengkap (`s`, `d`, `p`, alamat baris/regex, `-i`, `-n`, `-E`), `free` dan `/system resource` memakai data CPU/memori yang sama
 - Mode Simulasi untuk melihat paket berjalan
-- Contoh lab siap pakai (termasuk MikroTik Internet Sekolah, Hotspot & Limit Bandwidth, Internet & Server Debian 9, Windows Server, Web & Mail Server, dan Klien Windows 11 & Ubuntu (Dual Boot)), simpan otomatis, ekspor/impor proyek (.json)
+- Contoh lab siap pakai (termasuk MikroTik Internet Sekolah, Hotspot & Limit Bandwidth, Internet & Server Debian 12, Windows Server, Web & Mail Server, dan Klien Windows 11 & Ubuntu (Dual Boot)), simpan otomatis, ekspor/impor proyek (.json)
 - Bisa dipasang sebagai aplikasi dan dipakai tanpa internet
 
 ## Cara memasang di HP
@@ -84,7 +84,7 @@ Setelah dipasang, buka aplikasi sekali saat online supaya semua berkas tersimpan
 
 ## Memperbarui aplikasi
 
-Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v13`) agar HP siswa ikut memperbarui salinan offline-nya.
+Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v14`) agar HP siswa ikut memperbarui salinan offline-nya.
 
 ## Struktur berkas
 
