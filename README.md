@@ -22,6 +22,8 @@ Alur kerjanya mirip Packet Tracer: susun topologi, sambung kabel, konfigurasi ro
   - Tools: Ping, Traceroute, IP Scan, Netwatch, Bandwidth Test, Telnet; New Terminal dengan CLI RouterOS
   - Aplikasi Winbox di Desktop PC: connect lewat MAC (Neighbors) atau IP
   - Menu lain ditampilkan sesuai Winbox asli dengan keterangan "belum disimulasikan"
+  - Nyaman di HP: menu ☰ yang lebarnya bisa diubah, jendela penuh layar yang bisa dijadikan jendela biasa (geser dari judul, ubah ukuran dari sudut atau tepi dengan jari), daftar jendela terbuka di bagian bawah
+  - Jendela perangkat dan jendela Winbox bisa diubah ukurannya dengan mouse maupun sentuhan, dan diperbesar dengan tombol □
 - Internet (ISP): 4 port pelanggan dengan IP publik (DHCP atau statis), DNS publik 8.8.8.8, situs tiruan (google.com, detik.com, deb.debian.org, dll.), paket kecepatan, situs kustom, dan catatan paket IP privat yang ditolak karena belum NAT
 - Server OS (kosong saat ditambahkan), pilih DVD instalasi:
   - **Debian 12.15 "bookworm"** (kernel 6.1, kartu jaringan `enp0s3`): installer mode teks (bahasa, lokasi, jaringan DHCP/manual, hostname, root & user, partisi, network mirror, tasksel, GRUB), lalu console dengan bash: nano, apt/apt-get dari DVD/mirror, systemctl, journalctl (rsyslog tidak terpasang bawaan, seperti Debian 12 asli), ip (`-4`, `-br`)/ifup, ping, nslookup/dig, curl, ssh, adduser, su/sudo; layanan bind9, isc-dhcp-server, apache2 (virtual host), openssh-server, dan lainnya. PC bisa SSH ke server.
@@ -84,7 +86,7 @@ Setelah dipasang, buka aplikasi sekali saat online supaya semua berkas tersimpan
 
 ## Memperbarui aplikasi
 
-Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v14`) agar HP siswa ikut memperbarui salinan offline-nya.
+Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v15`) agar HP siswa ikut memperbarui salinan offline-nya.
 
 ## Struktur berkas
 

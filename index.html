@@ -208,7 +208,41 @@ table.grid td { padding: 5px 8px; border-bottom: 1px solid var(--line); white-sp
 
 /* windows */
 #windows { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
-.win { position: absolute; pointer-events: auto; background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; width: min(760px, calc(100vw - 24px)); height: min(560px, calc(100vh - 90px)); min-width: 320px; min-height: 280px; resize: both; overflow: hidden; }
+.win { position: absolute; box-sizing: border-box; pointer-events: auto; background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; width: min(760px, calc(100vw - 24px)); height: min(560px, calc(100vh - 90px)); min-width: 320px; min-height: 260px; overflow: hidden; }
+.win.win-max { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; border: 0; }
+.win-mx { margin-left: auto; width: 32px; height: 32px; border: 0; background: none; border-radius: 8px; color: var(--muted); display: grid; place-items: center; padding: 0; flex: none; }
+.win-mx svg { width: 16px; height: 16px; }
+.win-mx:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.win-mx + .win-x { margin-left: 0; }
+.win.win-max > .rz { display: none; }
+/* resize handles (mouse, finger, pen) */
+.rz { position: absolute; z-index: 30; touch-action: none; }
+.rz-e { top: 10px; right: 0; bottom: 20px; width: 7px; cursor: ew-resize; }
+.rz-w { top: 10px; left: 0; bottom: 20px; width: 7px; cursor: ew-resize; }
+.rz-s { left: 20px; right: 20px; bottom: 0; height: 7px; cursor: ns-resize; }
+.rz-sw { left: 0; bottom: 0; width: 18px; height: 18px; cursor: nesw-resize; }
+.rz-se { right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; }
+.rz-se::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 10px; height: 10px; background: linear-gradient(135deg, transparent 0 45%, var(--muted) 45% 53%, transparent 53% 66%, var(--muted) 66% 74%, transparent 74% 86%, var(--muted) 86%); opacity: .75; pointer-events: none; }
+.rz-on, .rz-on * { user-select: none; -webkit-user-select: none; }
+.win > .rz { z-index: 2000; }
+@media (pointer: coarse) {
+  .rz-e, .rz-w { width: 14px; bottom: 30px; }
+  .rz-s { height: 14px; left: 30px; right: 30px; }
+  .rz-sw { width: 26px; height: 26px; }
+  .rz-se { width: 30px; height: 30px; }
+  .rz-se::after { width: 14px; height: 14px; right: 4px; bottom: 4px; opacity: .9; }
+  .win > .rz-e, .win > .rz-w { width: 10px; }
+  .win > .rz-s { height: 10px; }
+  .win > .rz-se, .win > .rz-sw { width: 24px; height: 24px; }
+}
+@media (max-height: 480px) and (pointer: coarse) {
+  .win { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; border: 0; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .win-head { cursor: default; padding: 3px 6px 3px 12px; }
+  .win-sub { display: none; }
+  .win > .rz, .win-mx { display: none; }
+  .win-mx + .win-x { margin-left: auto; }
+  .tabs.single { display: none; }
+}
 .win-head { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; background: var(--chrome); border-bottom: 1px solid var(--line); cursor: move; touch-action: none; }
 .win-head svg.wi { width: 30px; height: 24px; }
 .win-title { font-weight: 700; font-size: 15px; }
@@ -348,6 +382,9 @@ textarea.inp { font-family: var(--f-mono); font-size: 12.5px; resize: vertical; 
   .pdu.collapsed .pdu-body, .pdu.collapsed .simbar { display: none; }
   .win { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; resize: none; border: 0; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
   .win-head { cursor: default; }
+  .win > .rz, .win-mx { display: none; }
+  .win-mx + .win-x { margin-left: auto; }
+  .tabs.single { display: none; }
   .cfg { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .cfg-nav { display: flex; overflow-x: auto; padding: 6px; border-right: 0; border-bottom: 1px solid var(--line); gap: 2px; }
   .cfg-nav h4 { display: none; }
@@ -408,21 +445,41 @@ textarea.inp { font-family: var(--f-mono); font-size: 12.5px; resize: vertical; 
 .wb-ib:hover { border-color: #8aa9db; background: #e8f0fc; }
 .wb-ib:disabled { opacity: .35; cursor: default; background: none; border-color: transparent; }
 .wb-menubtn { display: none; }
+.wb-menubtn .lbl { display: none; }
 .wb-body { flex: 1; min-height: 0; display: flex; position: relative; }
 .wb-strip { width: 22px; flex: none; background: linear-gradient(90deg, #26384d, #34506d); color: #dbe7f5; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; }
 .wb-strip span { writing-mode: vertical-rl; transform: rotate(180deg); font: 700 13px/1 Tahoma, Verdana, sans-serif; letter-spacing: .08em; white-space: nowrap; }
-.wb-menu { width: 168px; flex: none; background: #fbfbfb; border-right: 1px solid var(--wb-line); overflow-y: auto; padding: 2px 0; }
+.wb-mwrap { width: var(--wb-menu-w, 168px); flex: none; position: relative; display: flex; background: #fbfbfb; border-right: 1px solid var(--wb-line); min-height: 0; }
+.wb-menu { flex: 1; min-width: 0; overflow-y: auto; padding: 2px 0; }
+.wb-split { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: col-resize; z-index: 3; touch-action: none; }
+.wb-split::after { content: ''; position: absolute; top: 50%; left: 2px; width: 2px; height: 40px; margin-top: -20px; border-left: 1px dotted #7b7b7b; border-right: 1px dotted #7b7b7b; opacity: 0; transition: opacity .15s; }
+.wb-mwrap:hover .wb-split::after, .wb-split:focus-visible::after, .wb-split.on::after { opacity: 1; }
+.wb-split:focus-visible { outline: 2px solid var(--wb-sel); outline-offset: -2px; }
+.wb-resizing, .wb-resizing * { cursor: col-resize !important; user-select: none; -webkit-user-select: none; }
+.wb-scrim { display: none; }
+.wb-work { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.wb-tasks { display: none; }
 .wb-mi { display: flex; align-items: center; gap: 7px; width: 100%; border: 0; background: none; padding: 3px 8px; text-align: left; cursor: pointer; white-space: nowrap; min-height: 22px; }
 .wb-mi:hover, .wb-mi.open { background: var(--wb-hl); }
 .wb-mi .ar { margin-left: auto; color: #666; font-size: 10px; }
 .wb-sub { display: none; }
 .wb-fly { position: absolute; z-index: 400; background: #fbfbfb; border: 1px solid #8e8e8e; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; min-width: 170px; max-height: calc(100% - 8px); overflow-y: auto; }
-.wb-mdi { flex: 1; min-width: 0; position: relative; overflow: hidden; background: #8b9bab linear-gradient(135deg, #8d9db0, #7b8c9f); }
+.wb-mdi { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; background: #8b9bab linear-gradient(135deg, #8d9db0, #7b8c9f); }
 .wb-mdi-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #eef3f8; text-align: center; padding: 20px; font-size: 13px; pointer-events: none; }
 .wb-mdi-empty b { display: block; font-size: 15px; margin-bottom: 4px; }
+.wb-mdi-empty .nar { display: none; }
 
 /* child windows */
-.wb-cw { position: absolute; background: var(--wb-panel); border: 1px solid #6f6f6f; box-shadow: 2px 4px 14px rgba(0,0,0,.3); display: flex; flex-direction: column; min-width: 260px; min-height: 140px; resize: both; overflow: hidden; }
+.wb-cw { position: absolute; box-sizing: border-box; background: var(--wb-panel); border: 1px solid #6f6f6f; box-shadow: 2px 4px 14px rgba(0,0,0,.3); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.wb-cw.max { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border: 0; box-shadow: none; }
+.wb-cw.max .wb-cwh { cursor: default; }
+.wb-cw.max .rz { display: none; }
+.wb-mx { display: grid; place-items: center; }
+.wb-mx svg { width: 12px; height: 12px; }
+@media (hover: hover) { .wb-x.wb-mx:hover { background: linear-gradient(#fff, #e3ecfa); color: var(--wb-ink); border-color: #6b93d6; } }
+@media (hover: none) { .wb-x.wb-mx:hover { background: linear-gradient(#f4f4f4, #dadada); color: inherit; border-color: #8f8f8f; } }
+.wb-cw .rz-se::after { background: linear-gradient(135deg, transparent 0 45%, #6f6f6f 45% 53%, transparent 53% 66%, #6f6f6f 66% 74%, transparent 74% 86%, #6f6f6f 86%); }
+.wb-cw .rz-e, .wb-cw .rz-w { top: 26px; }
 .wb-cwh { display: flex; align-items: center; gap: 6px; padding: 2px 3px 2px 8px; background: linear-gradient(#d9d9d9, #c4c4c4); border-bottom: 1px solid #8f8f8f; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; flex: none; min-height: 24px; }
 .wb-cw.act .wb-cwh { background: linear-gradient(#cfdcf0, #a9bfe0); }
 .wb-cwh .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -497,16 +554,25 @@ textarea.inp { font-family: var(--f-mono); font-size: 12.5px; resize: vertical; 
 
 /* narrow: phones and small windows */
 @container (max-width: 720px) {
-  .wb-menubtn { display: inline-grid; }
+  .wb-ib.wb-menubtn { display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 0 8px 0 4px; }
+  .wb-menubtn .lbl { display: inline; font-weight: 700; }
   .wb-strip { display: none; }
-  .wb-menu { position: absolute; z-index: 600; inset: 0 auto 0 0; width: min(270px, 86%); box-shadow: 4px 0 18px rgba(0,0,0,.3); transform: translateX(-105%); transition: transform .18s ease; }
-  .wb.menu-open .wb-menu { transform: none; }
+  .wb-mwrap { position: absolute; z-index: 600; inset: 0 auto 0 0; width: min(var(--wb-drawer-w, 270px), 92%); box-shadow: 4px 0 18px rgba(0,0,0,.3); transform: translateX(-105%); transition: transform .18s ease, visibility 0s linear .18s; visibility: hidden; }
+  .wb.menu-open .wb-mwrap { transform: none; visibility: visible; transition: transform .18s ease; }
+  .wb-mx svg { width: 16px; height: 16px; }
+  .wb-split { right: 0; width: 18px; background: linear-gradient(90deg, transparent, rgba(0,0,0,.06)); }
+  .wb-split::after { opacity: .9; left: 7px; height: 48px; margin-top: -24px; }
+  .wb.menu-open .wb-scrim { display: block; position: absolute; inset: 0; z-index: 590; background: rgba(30,40,52,.35); }
+  .wb-mdi-empty .wide { display: none; }
+  .wb-mdi-empty .nar { display: inline; }
+  .wb-tasks:not([hidden]) { display: flex; gap: 4px; padding: 4px; overflow-x: auto; background: #d9dde2; border-top: 1px solid var(--wb-line); flex: none; scrollbar-width: thin; }
+  .wb-task { flex: none; max-width: 46%; border: 1px solid #9c9c9c; background: linear-gradient(#fdfdfd, #e3e3e3); border-radius: 3px; padding: 4px 10px; min-height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .wb-task.on { background: linear-gradient(#cfdcf0, #a9bfe0); border-color: #5f82bd; font-weight: 700; }
   .wb-mi { min-height: 36px; font-size: 14px; }
   .wb-sub { display: block; background: #f0f3f7; }
   .wb-sub .wb-mi { padding-left: 32px; min-height: 32px; font-size: 13px; }
   .wb-sub[hidden] { display: none; }
-  .wb-cw { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; resize: none; border: 0; box-shadow: none; }
-  .wb-cwh { cursor: default; min-height: 34px; }
+  .wb-cwh { min-height: 34px; }
   .wb-x { width: 32px; height: 28px; font-size: 18px; }
   .wb-dlg { flex-direction: column; }
   .wb-dbtns { width: auto; flex-direction: row; flex-wrap: wrap; border-left: 0; border-top: 1px solid var(--wb-line2); padding: 6px; }
@@ -14130,6 +14196,36 @@ function applyDhcp(dev, nicName) {
 
 /* ---------- device windows ---------- */
 let winZ = 30, winN = 0;
+/* phones (portrait, or landscape with little height) show device windows full screen */
+const phoneWin = () => matchMedia('(max-width: 760px), (max-height: 480px) and (pointer: coarse)').matches;
+/* resize handles driven by pointer events: CSS "resize" only works with a mouse, these also work with a finger or pen */
+function resizable(el, o) {
+  o = o || {};
+  for (const dir of o.dirs || ['e', 's', 'se', 'w', 'sw']) {
+    const hd = h('div', { class: 'rz rz-' + dir + (o.cls ? ' ' + o.cls : ''), 'aria-hidden': 'true' });
+    hd.addEventListener('pointerdown', e => {
+      if (e.button > 0 || (o.enabled && !o.enabled())) return;
+      e.preventDefault(); e.stopPropagation();
+      if (o.start) o.start();
+      const sx = e.clientX, sy = e.clientY, w0 = el.offsetWidth, h0 = el.offsetHeight, l0 = el.offsetLeft, t0 = el.offsetTop;
+      const lim = o.bounds ? o.bounds() : { w: innerWidth, h: innerHeight };
+      const minW = Math.min(o.minW || 200, lim.w), minH = Math.min(o.minH || 120, lim.h);
+      try { hd.setPointerCapture(e.pointerId); } catch (err) { }
+      el.classList.add('rz-on');
+      const mv = ev => {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (dir.includes('e')) el.style.width = Math.round(Math.max(minW, Math.min(lim.w - Math.max(0, l0), w0 + dx))) + 'px';
+        if (dir.includes('s')) el.style.height = Math.round(Math.max(minH, Math.min(lim.h - Math.max(0, t0), h0 + dy))) + 'px';
+        if (dir.includes('w')) { const nw = Math.round(Math.max(minW, Math.min(w0 + Math.max(0, l0), w0 - dx))); el.style.width = nw + 'px'; el.style.left = (l0 + w0 - nw) + 'px'; }
+        if (o.move) o.move();
+      };
+      const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); el.classList.remove('rz-on'); if (o.end) o.end(); };
+      hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+    });
+    el.append(hd);
+  }
+}
+const MAX_SVG = { max: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>', res: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="5.5" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 5.5V3.7c0-.7.5-1.2 1.2-1.2h5.6c.7 0 1.2.5 1.2 1.2v5.6c0 .7-.5 1.2-1.2 1.2h-1.8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' };
 function openWin(id) {
   const d = P.devices[id]; if (!d) return;
   if (UI.wins[id]) { focusWin(id); return; }
@@ -14138,11 +14234,15 @@ function openWin(id) {
   if (d.type === 'mikrotik' || d.type === 'srvos' || d.type === 'pcos' || d.type === 'lapos') W.wide = true;
   const title = h('span', { class: 'win-title', text: d.label });
   const sub = h('div', { class: 'win-sub', text: d.model });
-  const head = h('div', { class: 'win-head' }, devIcon(d.type, 'wi'), h('div', null, title, sub), h('button', { class: 'win-x', 'aria-label': 'Tutup', onclick: () => closeWin(id), text: '×' }));
+  const maxBtn = h('button', { class: 'win-mx', type: 'button', 'aria-label': 'Perbesar jendela', title: 'Perbesar jendela', html: MAX_SVG.max, onclick: () => toggleMax() });
+  const head = h('div', { class: 'win-head' }, devIcon(d.type, 'wi'), h('div', null, title, sub), maxBtn, h('button', { class: 'win-x', 'aria-label': 'Tutup', onclick: () => closeWin(id), text: '×' }));
   const tabBar = h('div', { class: 'tabs', role: 'tablist' });
   const body = h('div', { class: 'win-body' });
   const el = h('div', { class: 'win' + (W.wide ? ' win-wide' : ''), role: 'dialog', 'aria-label': d.label }, head, tabBar, body);
   W.el = el; W.title = title; W.sub = sub; W.body = body; W.tabBar = tabBar;
+  const toggleMax = on => { const m = on == null ? !el.classList.contains('win-max') : on; el.classList.toggle('win-max', m); maxBtn.innerHTML = m ? MAX_SVG.res : MAX_SVG.max; const t = m ? 'Kembalikan ukuran jendela' : 'Perbesar jendela'; maxBtn.title = t; maxBtn.setAttribute('aria-label', t); focusWin(id); };
+  head.addEventListener('dblclick', e => { if (!e.target.closest('button') && !phoneWin()) toggleMax(); });
+  resizable(el, { minW: 320, minH: 260, enabled: () => !phoneWin() && !el.classList.contains('win-max'), start: () => focusWin(id) });
   const off = (winN++ % 6) * 28;
   el.style.left = Math.max(12, Math.min(innerWidth - (W.wide ? 1140 : 780), 90 + off)) + 'px';
   el.style.top = Math.max(12, 60 + off) + 'px';
@@ -14150,7 +14250,7 @@ function openWin(id) {
   el.addEventListener('pointerdown', () => focusWin(id));
   // drag window
   head.addEventListener('pointerdown', e => {
-    if (e.target.closest('button') || innerWidth <= 760) return;
+    if (e.target.closest('button') || phoneWin() || el.classList.contains('win-max')) return;
     const r = el.getBoundingClientRect(); const sx = e.clientX, sy = e.clientY;
     head.setPointerCapture(e.pointerId);
     const mv = ev => { el.style.left = Math.max(-r.width + 80, Math.min(innerWidth - 80, r.left + ev.clientX - sx)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - 40, r.top + ev.clientY - sy)) + 'px'; };
@@ -14171,6 +14271,7 @@ function closeWin(id) {
 function showTab(W, tab) {
   W.tab = tab;
   W.tabBar.textContent = '';
+  W.tabBar.classList.toggle('single', W.tabs.length === 1);
   for (const t of W.tabs) W.tabBar.append(h('button', { class: 'tab' + (t === tab ? ' on' : ''), role: 'tab', 'aria-selected': t === tab ? 'true' : 'false', onclick: () => showTab(W, t), text: t }));
   for (const p of Object.values(W.panes)) p.el.hidden = true;
   const d = P.devices[W.id];
@@ -14953,7 +15054,9 @@ function helpDialog() {
       h('li', { html: 'Tambahkan <b>MikroTik</b> dari panel perangkat. Port: <b>ether1</b> (biasanya ke ISP), <b>ether2–ether5</b> (LAN), dan <b>wlan1</b> (Wi-Fi 2.4 GHz). Router baru membawa konfigurasi default seperti aslinya (192.168.88.1, DHCP, NAT).' }),
       h('li', { html: 'Ketuk perangkat MikroTik untuk membuka <b>Winbox</b>, lalu <b>Connect</b> (login admin, sandi kosong). Dari PC/laptop, aplikasi <b>Winbox</b> di Desktop bisa connect lewat MAC (tab Neighbors) atau lewat IP.' }),
       h('li', { html: 'Yang disimulasikan: Quick Set, Interfaces, VLAN, Bridge, Wireless (AP/station, security profile, access list), IP Address, DHCP Client/Server/Relay, DNS, Firewall filter & NAT, Hotspot dengan halaman login, Routes, Simple Queue, SNMP, Users, Backup/Restore, Log, Safe Mode, Undo, dan <b>New Terminal</b> (CLI RouterOS: <span class="kbd">/ip address print</span>, <span class="kbd">/ip dhcp-server setup</span>, <span class="kbd">/export</span>).' }),
-      h('li', { html: 'Aplikasi <b>Speed Test</b> di Desktop menunjukkan efek Simple Queue dan rate-limit hotspot. Menu Winbox yang belum disimulasikan tetap tampil dengan keterangan.' })),
+      h('li', { html: 'Aplikasi <b>Speed Test</b> di Desktop menunjukkan efek Simple Queue dan rate-limit hotspot. Menu Winbox yang belum disimulasikan tetap tampil dengan keterangan.' }),
+      h('li', { html: '<b>Winbox di HP</b>: menu dibuka dengan tombol <b>☰ Menu</b> (submenu seperti IP dibuka dengan ketukan). Jendela seperti Address List terbuka penuh; ketuk tombol <b>□</b> di judulnya untuk menjadikannya jendela biasa yang bisa digeser dari judulnya dan diubah ukurannya dengan menarik sudut kanan bawah atau tepinya. Jendela yang terbuka tampil sebagai tombol di bagian bawah untuk berpindah. Lebar menu bisa diubah dengan menggeser tepi kanan menu (klik dua kali untuk kembali ke lebar awal).' }),
+      h('li', { html: 'Semua jendela perangkat bisa diubah ukurannya dengan menarik tepi atau sudut kanan bawah (dengan mouse maupun jari di tablet) dan diperbesar memenuhi layar dengan tombol <b>□</b> atau klik dua kali judulnya. Di HP jendela perangkat selalu memenuhi layar.' })),
     h('h3', { text: 'Internet (ISP) & Server OS' }),
     h('ul', null,
       h('li', { html: 'Perangkat <b>Internet</b> mewakili ISP. Sambungkan Port1–Port4 ke WAN router; router mendapat IP publik lewat DHCP (atau statis, lihat tab <b>ISP</b>). Aktifkan NAT/masquerade di router agar PC ber-IP privat bisa ping <span class="kbd">8.8.8.8</span>, membuka <span class="kbd">google.com</span>, dll. Semua situs hanyalah tiruan di dalam simulator.' }),
@@ -15069,7 +15172,7 @@ function boot() {
   addEventListener('resize', () => { applyView(); });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-NL.UI = { get P() { return P; }, openWin, setTool, UI, lib: { h, s, toast, modal, closeModal, confirmBox, Terminal, HostShell, changed, scheduleRender, devIcon, loadPage, fetchPage } };
+NL.UI = { get P() { return P; }, openWin, setTool, UI, lib: { h, s, toast, modal, closeModal, confirmBox, Terminal, HostShell, changed, scheduleRender, devIcon, loadPage, fetchPage, resizable, MAX_SVG } };
 })();
 /* ===================== NetLab: Winbox simulator ===================== */
 (function () {
@@ -15140,6 +15243,10 @@ const NA = {
 };
 
 /* ---------- Winbox instance ---------- */
+/* layout the user chose (menu width), kept per browser */
+const PREF_KEY = 'netlab-winbox-ui';
+const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) { } };
 function Winbox(opt) {
   const host = opt.host || null;
   const direct = opt.dev || null;
@@ -15238,6 +15345,7 @@ function Winbox(opt) {
   }
   function disconnect(msg, cls) {
     const d = D();
+    if (ro) { ro.disconnect(); ro = null; }
     if (st.safe && d) { MT.restore(Pj(), d, st.safe); MT.log(d, 'system,info', 'safe mode: changes reverted, session closed'); msg = (msg ? msg + ' ' : '') + 'Safe Mode aktif: semua perubahan sesi ini dibatalkan.'; }
     st.safe = null;
     if (st.reg) { MT.sessions.delete(st.reg); if (d) MT.logoutEvent(d, st.conn.user, st.conn.from, 'winbox'); st.reg = null; }
@@ -15258,16 +15366,84 @@ function Winbox(opt) {
     sessEl = h('span', { class: 'sess' });
     cpuEl = h('span', { class: 'sess' });
     const hp = h('input', { type: 'checkbox', id: 'hp' + Math.random().toString(36).slice(2, 6), checked: st.hidePw, onchange: e => { st.hidePw = e.target.checked; refreshAll(true); } });
-    const menuBtn = h('button', { class: 'wb-ib wb-menubtn', 'aria-label': 'Menu', onclick: () => root.classList.toggle('menu-open') }, ico('menu'));
+    const menuBtn = h('button', { class: 'wb-ib wb-menubtn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => setMenuOpen(!root.classList.contains('menu-open')) }, ico('menu'), h('span', { class: 'lbl', text: 'Menu' }));
     const tb = h('div', { class: 'wb-tb' }, menuBtn, undoBtn, redoBtn, safeBtn, sessEl, h('span', { class: 'sp' }), h('label', { for: hp.id, style: 'white-space:nowrap' }, hp, 'Hide Passwords'), cpuEl);
     menuEl = h('nav', { class: 'wb-menu', 'aria-label': 'Menu Winbox' });
-    mdi = h('div', { class: 'wb-mdi', onpointerdown: e => { if (e.target === mdi) closeFly(); } }, h('div', { class: 'wb-mdi-empty' }, h('div', null, h('b', { text: 'Winbox tersambung ke ' + d.ros.identity }), 'Pilih menu di sebelah kiri. Klik dua kali baris tabel untuk membuka item.')));
-    root.append(titleEl, tb, h('div', { class: 'wb-body' }, h('div', { class: 'wb-strip' }, h('span', { text: 'RouterOS WinBox' })), menuEl, mdi));
+    mdi = h('div', { class: 'wb-mdi', onpointerdown: e => { if (e.target === mdi) closeFly(); } }, h('div', { class: 'wb-mdi-empty' }, h('div', null, h('b', { text: 'Winbox tersambung ke ' + d.ros.identity }), h('span', { class: 'wide', text: 'Pilih menu di sebelah kiri. Klik dua kali baris tabel untuk membuka item.' }), h('span', { class: 'nar', text: 'Ketuk tombol ☰ Menu di kiri atas untuk memilih menu. Ketuk dua kali baris tabel (atau pilih baris lalu Buka) untuk membuka item.' }))));
+    tasksEl = h('div', { class: 'wb-tasks', role: 'toolbar', 'aria-label': 'Jendela yang terbuka', hidden: true });
+    const split = menuSplitter();
+    const mwrap = h('div', { class: 'wb-mwrap' }, menuEl, split);
+    const scrim = h('div', { class: 'wb-scrim', onclick: () => setMenuOpen(false) });
+    root.append(titleEl, tb, h('div', { class: 'wb-body' }, h('div', { class: 'wb-strip' }, h('span', { text: 'RouterOS WinBox' })), mwrap, scrim, h('div', { class: 'wb-work' }, mdi, tasksEl)));
+    applyMenuW();
     buildMenu();
+    watchLayout();
     updHead();
     setWide(true);
     startTimer();
+    requestAnimationFrame(() => { if (narrow() && !Object.keys(st.wins).length) setMenuOpen(true); });
     if (d.ros.defconfAsk) defconfDialog();
+  }
+  /* ===== layout for small screens: menu drawer, menu width, window list ===== */
+  let tasksEl = null, ro = null, wasNarrow = null;
+  function setMenuOpen(on) { root.classList.toggle('menu-open', !!on); const b = root.querySelector('.wb-menubtn'); if (b) b.setAttribute('aria-expanded', String(!!on)); if (!on) closeFly(); }
+  function applyMenuW() { root.style.setProperty('--wb-menu-w', (prefs.menuW || 168) + 'px'); root.style.setProperty('--wb-drawer-w', (prefs.drawerW || 270) + 'px'); }
+  function menuSplitter() {
+    const sp = h('div', { class: 'wb-split', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Geser untuk mengubah lebar menu', title: 'Geser untuk mengubah lebar menu (klik dua kali: lebar awal)', tabindex: '0' });
+    const key = () => narrow() ? 'drawerW' : 'menuW';
+    const clamp = w => { const rw = root.clientWidth || 800; return narrow() ? Math.round(Math.max(180, Math.min(rw * 0.92, w))) : Math.round(Math.max(120, Math.min(Math.max(160, rw * 0.5), 420, w))); };
+    const set = w => { prefs[key()] = clamp(w); applyMenuW(); };
+    sp.addEventListener('pointerdown', e => {
+      if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); closeFly();
+      const sx = e.clientX, w0 = sp.parentElement.getBoundingClientRect().width;
+      try { sp.setPointerCapture(e.pointerId); } catch (err) { }
+      sp.classList.add('on'); root.classList.add('wb-resizing');
+      const mv = ev => set(w0 + ev.clientX - sx);
+      const up = () => { sp.removeEventListener('pointermove', mv); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up); sp.classList.remove('on'); root.classList.remove('wb-resizing'); savePrefs(); };
+      sp.addEventListener('pointermove', mv); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
+    });
+    sp.addEventListener('dblclick', () => { delete prefs[key()]; applyMenuW(); savePrefs(); });
+    sp.addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); set(sp.parentElement.getBoundingClientRect().width + (e.key === 'ArrowRight' ? 12 : -12)); savePrefs(); });
+    return sp;
+  }
+  const autoMax = () => narrow() || (mdi && mdi.clientHeight > 0 && mdi.clientHeight < 280);
+  function watchLayout() {
+    if (ro) ro.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    wasNarrow = null;
+    ro = new ResizeObserver(() => {
+      if (!root.isConnected || !mdi) return;
+      const n = autoMax();
+      if (n !== wasNarrow) { wasNarrow = n; for (const W of Object.values(st.wins)) { if (n && !W.el.classList.contains('max')) { W.autoMax = true; setMax(W, true); } else if (!n && W.autoMax) setMax(W, false); } if (!narrow()) setMenuOpen(false); }
+      for (const W of Object.values(st.wins)) if (!W.el.classList.contains('max')) fitCw(W);
+      updTasks();
+    });
+    ro.observe(root);
+  }
+  /* keep a floating window inside the work area after the screen turns or the window shrinks */
+  function fitCw(W) {
+    const el = W.el, mw = mdi.clientWidth, mh = mdi.clientHeight; if (!mw || !mh) return;
+    if (el.offsetWidth > mw) el.style.width = mw + 'px';
+    if (el.offsetHeight > mh) el.style.height = mh + 'px';
+    if (el.offsetLeft + el.offsetWidth > mw) el.style.left = Math.max(0, mw - el.offsetWidth) + 'px';
+    if (el.offsetTop + el.offsetHeight > mh) el.style.top = Math.max(0, mh - el.offsetHeight) + 'px';
+  }
+  function setMax(W, on) {
+    W.el.classList.toggle('max', !!on);
+    const b = W.el.querySelector('.wb-mx'); if (b) { b.innerHTML = lib().MAX_SVG[on ? 'res' : 'max']; const t = on ? 'Kembalikan ukuran' : 'Perbesar'; b.title = t; b.setAttribute('aria-label', t); }
+    if (!on) {
+      const mw = mdi.clientWidth || 800, mh = mdi.clientHeight || 500;
+      if (narrow()) { W.el.style.width = Math.round(mw * 0.94) + 'px'; W.el.style.height = Math.round(Math.min(mh - 8, Math.max(180, mh * 0.7))) + 'px'; W.el.style.left = Math.round(mw * 0.03) + 'px'; W.el.style.top = '6px'; }
+      fitCw(W);
+    }
+  }
+  function updTasks() {
+    if (!tasksEl) return;
+    const list = Object.values(st.wins);
+    tasksEl.hidden = list.length < 2;
+    tasksEl.textContent = '';
+    for (const W of list) tasksEl.append(h('button', { type: 'button', class: 'wb-task' + (W.el.classList.contains('act') ? ' on' : ''), 'aria-pressed': String(W.el.classList.contains('act')), onclick: () => front(W), text: W.el.getAttribute('aria-label') || W.key }));
+    const on = tasksEl.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   function updHead() {
     const d = D(); if (!d || !titleEl) return;
@@ -15331,9 +15507,9 @@ function Winbox(opt) {
     for (const [label, ic, act] of MENU) {
       const b = h('button', { class: 'wb-mi', type: 'button' }, ico(ic), h('span', { text: label }), Array.isArray(act) ? h('span', { class: 'ar', text: '▶' }) : null);
       menuEl.append(b);
-      if (!Array.isArray(act)) { b.addEventListener('click', () => { closeFly(); root.classList.remove('menu-open'); act(); }); continue; }
+      if (!Array.isArray(act)) { b.addEventListener('click', () => { closeFly(); setMenuOpen(false); act(); }); continue; }
       const sub = h('div', { class: 'wb-sub', hidden: true });
-      for (const [sl, sf] of act) sub.append(h('button', { class: 'wb-mi', type: 'button', onclick: () => { closeFly(); root.classList.remove('menu-open'); sf(); } }, h('span', { text: sl })));
+      for (const [sl, sf] of act) sub.append(h('button', { class: 'wb-mi', type: 'button', onclick: () => { closeFly(); setMenuOpen(false); sf(); } }, h('span', { text: sl })));
       menuEl.append(sub);
       b.addEventListener('click', () => {
         if (narrow()) { sub.hidden = !sub.hidden; b.querySelector('.ar').textContent = sub.hidden ? '▶' : '▼'; return; }
@@ -15355,33 +15531,39 @@ function Winbox(opt) {
     if (st.wins[key]) { front(st.wins[key]); return st.wins[key]; }
     const empty = mdi.querySelector('.wb-mdi-empty'); if (empty) empty.remove();
     const tEl = h('span', { class: 't', text: title });
-    const head = h('div', { class: 'wb-cwh' }, tEl, h('button', { class: 'wb-x', 'aria-label': 'Tutup', title: 'Tutup', onclick: () => closeCw(key), text: '×' }));
+    let W;
+    const mxBtn = h('button', { class: 'wb-x wb-mx', type: 'button', 'aria-label': 'Perbesar', title: 'Perbesar', html: lib().MAX_SVG.max, onclick: () => { W.autoMax = false; setMax(W, !el.classList.contains('max')); } });
+    const head = h('div', { class: 'wb-cwh' }, tEl, mxBtn, h('button', { class: 'wb-x', type: 'button', 'aria-label': 'Tutup', title: 'Tutup', onclick: () => closeCw(key), text: '×' }));
     const body = h('div', { class: 'wb-cwb' });
     const el = h('div', { class: 'wb-cw', role: 'dialog', 'aria-label': title }, head, body);
     const mw = mdi.clientWidth || 800, mh = mdi.clientHeight || 500;
-    const w = Math.min(o.w || 640, mw - 10), hgt = Math.min(o.h || 360, mh - 10);
+    /* leave a margin so the window's resize corner does not sit on the edge of the outer window */
+    const w = Math.max(220, Math.min(o.w || 640, mw - 24)), hgt = Math.max(120, Math.min(o.h || 360, mh - 24));
     const off = (st.casc++ % 7) * 22;
     el.style.width = w + 'px'; el.style.height = hgt + 'px';
-    el.style.left = Math.max(0, Math.min(mw - w, 12 + off)) + 'px'; el.style.top = Math.max(0, Math.min(mh - hgt, 10 + off)) + 'px';
-    const W = { key, el, body, setTitle: t => { tEl.textContent = t; el.setAttribute('aria-label', t); } };
+    el.style.left = Math.max(0, Math.min(mw - w - 12, 12 + off)) + 'px'; el.style.top = Math.max(0, Math.min(mh - hgt - 12, 10 + off)) + 'px';
+    W = { key, el, body, setTitle: t => { tEl.textContent = t; el.setAttribute('aria-label', t); updTasks(); } };
     st.wins[key] = W;
     el.addEventListener('pointerdown', () => front(W));
+    head.addEventListener('dblclick', e => { if (e.target.closest('button')) return; W.autoMax = false; setMax(W, !el.classList.contains('max')); });
     head.addEventListener('pointerdown', e => {
-      if (e.target.closest('button') || narrow()) return;
+      if (e.target.closest('button') || el.classList.contains('max') || e.button > 0) return;
       const sx = e.clientX, sy = e.clientY, l0 = el.offsetLeft, t0 = el.offsetTop;
-      head.setPointerCapture(e.pointerId);
+      try { head.setPointerCapture(e.pointerId); } catch (err) { }
       const mv = ev => { el.style.left = Math.max(-el.offsetWidth + 60, Math.min(mdi.clientWidth - 40, l0 + ev.clientX - sx)) + 'px'; el.style.top = Math.max(0, Math.min(mdi.clientHeight - 24, t0 + ev.clientY - sy)) + 'px'; };
-      const up = () => { head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); };
-      head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up);
+      const up = () => { head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); };
+      head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
     });
+    lib().resizable(el, { cls: 'wb-rz', minW: 220, minH: 120, bounds: () => ({ w: mdi.clientWidth, h: mdi.clientHeight }), enabled: () => !el.classList.contains('max'), start: () => front(W), end: () => { W.autoMax = false; } });
+    if (autoMax()) { W.autoMax = true; el.classList.add('max'); mxBtn.innerHTML = lib().MAX_SVG.res; mxBtn.title = 'Kembalikan ukuran'; mxBtn.setAttribute('aria-label', 'Kembalikan ukuran'); }
     mdi.append(el);
     front(W);
     const r = build(body, W) || {};
     Object.assign(W, r);
     return W;
   }
-  function front(W) { for (const x of Object.values(st.wins)) x.el.classList.remove('act'); W.el.classList.add('act'); W.el.style.zIndex = ++st.z; }
-  function closeCw(key) { const W = st.wins[key]; if (!W) return; if (W.dispose) W.dispose(); W.el.remove(); delete st.wins[key]; }
+  function front(W) { if (W.el.classList.contains('act') && +W.el.style.zIndex === st.z) return; for (const x of Object.values(st.wins)) x.el.classList.remove('act'); W.el.classList.add('act'); W.el.style.zIndex = ++st.z; updTasks(); }
+  function closeCw(key) { const W = st.wins[key]; if (!W) return; if (W.dispose) W.dispose(); W.el.remove(); delete st.wins[key]; const rest = Object.values(st.wins).sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex)); if (rest.length) front(rest[0]); updTasks(); }
   function closeAll() { for (const k of Object.keys(st.wins)) closeCw(k); }
 
   /* small modal inside Winbox */
