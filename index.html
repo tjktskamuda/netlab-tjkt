@@ -2630,12 +2630,12 @@ function staticRoutes(P, d, conn) {
   const out = [];
   for (const s of d.cfg.routes) {
     const net = ip2n(s.net), mask = ip2n(s.mask);
-    if (s.ifn) { if (portUp(P, d, s.ifn)) out.push({ code: 'S', net, mask, ad: s.ad || 1, metric: 0, ifn: s.ifn, nh: null, viaIf: true }); }
+    if (s.ifn) { if (portUp(P, d, s.ifn)) out.push({ code: 'S', net, mask, ad: s.ad || 1, metric: 0, ifn: s.ifn, nh: null, viaIf: true, rm: s.rm || '' }); }
     else {
       const nh = ip2n(s.nh);
       // recursive: next hop must be resolvable through connected (one level is enough here)
       const c = lpm(conn, nh);
-      if (c) out.push({ code: 'S', net, mask, ad: s.ad || 1, metric: 0, nh, ifn: null });
+      if (c) out.push({ code: 'S', net, mask, ad: s.ad || 1, metric: 0, nh, ifn: null, rm: s.rm || '' });
     }
   }
   return out;
@@ -2745,7 +2745,7 @@ function routeTable(P, d) {
   const all = conn.concat(staticRoutes(P, d, conn), d.type === 'router' ? (dynamicRoutes(P)[d.id] || []) : []);
   const best = {};
   for (const r of all) {
-    const k = r.code === 'L' ? 'L' + r.net : r.net + '/' + r.mask;
+    const k = (r.code === 'L' ? 'L' + r.net : r.net + '/' + r.mask) + (r.rm ? '@' + r.rm : '');
     if (!best[k] || r.ad < best[k].ad || (r.ad === best[k].ad && r.metric < best[k].metric)) best[k] = r;
   }
   return Object.values(best);
@@ -2753,7 +2753,7 @@ function routeTable(P, d) {
 NL.routeTable = routeTable;
 
 /* resolve exit interface + next hop for a destination on any device */
-function resolve(P, d, dst) {
+function resolve(P, d, dst, mark) {
   if (isHost(d)) {
     const nics = hostNics(d).filter(n => { const p = d.ports[n]; return ip2n(p.ip) != null && ip2n(p.mask) != null; });
     if (!nics.length) return null;
@@ -2782,7 +2782,9 @@ function resolve(P, d, dst) {
     return null;
   }
   const tbl = routeTable(P, d);
-  let r = lpm(tbl, dst);
+  /* policy routing (MikroTik routing-mark): the marked table first, then main; own subnets always stay direct */
+  let r = lpm(tbl.filter(x => !x.rm), dst);
+  if (mark && !(r && (r.code === 'L' || r.code === 'C'))) r = lpm(tbl.filter(x => x.rm === mark), dst) || r;
   if (!r) return null;
   if (r.code === 'L') return { ifn: r.ifn, nh: dst, local: true };
   if (r.code === 'C') return { ifn: r.ifn, nh: dst };
@@ -2828,6 +2830,11 @@ function macOf(P, d, ifn) { const p = d.ports[ifn]; return p.kind === 'sub' ? d.
 function forward(P, srcId, pkt, opt) {
   opt = opt || {};
   pkt = Object.assign({}, pkt);
+  /* application data a firewall can look at (HTTP request, TLS server name, DNS question) */
+  if (!pkt.app && !pkt.reply) {
+    if (pkt.proto === 'tcp' && P._httpHost) { const pr = P._proxying; const tls = pr ? pr.tls : (P._httpTls || (P._httpPort || 80) === 443); pkt.app = { host: P._httpHost, path: P._httpPath || '/', tls: tls && !pr, proxy: !!pr, connect: !!(pr && pr.tls) }; }
+    else if (pkt.proto === 'udp' && pkt.dport === 53 && P._dnsQ) pkt.app = { dns: String(P._dnsQ).split('.').map(l => String.fromCharCode(l.length) + l).join('') };
+  }
   let cur = srcId, inIf = null, ttl = pkt.ttl || 128, routers = 0, arpMiss = false;
   let path = [{ d: srcId, i: null }];
   const inIP = (D) => inIf ? addrFor(D.ports[inIf], pkt.src) : null;
@@ -2847,7 +2854,7 @@ function forward(P, srcId, pkt, opt) {
       ttl--; routers++;
       if (ttl <= 0) return fail('ttl', { atIP: inIP(D) });
     }
-    const r = resolve(P, D, pkt.dst);
+    const r = resolve(P, D, pkt.dst, D.type === 'mikrotik' ? NL.MT.rmark(D, pkt) : '');
     if (!r) return fail(step > 0 ? 'unreach' : 'noroute', { atIP: inIP(D) });
     if (D.type === 'router' && !aclPermit(D, D.ports[r.ifn].aclOut, pkt)) return fail('acl', { atIP: inIf ? inIP(D) : ip2n(D.ports[r.ifn].ip) });
     if (!portUp(P, D, r.ifn)) return fail('down');
@@ -3033,7 +3040,7 @@ function dnsLookup(P, hostId, name) {
   if (ip2n(name) != null) return { ok: true, ip: name };
   const server = H.host.dns;
   if (!server || ip2n(server) == null) return { ok: false, reason: 'nodns' };
-  const r = ping(P, hostId, server, 'udp', 53);
+  P._dnsQ = name; let r; try { r = ping(P, hostId, server, 'udp', 53); } finally { delete P._dnsQ; }
   if (!r.ok) return { ok: false, reason: 'timeout', server };
   return dnsQuery(P, P.devices[r.dstDev], name, server, 0, r.fwd && r.fwd.pkt ? r.fwd.pkt.src : null);
 }
@@ -3068,9 +3075,47 @@ function httpGet(P, hostId, url) {
   const U = parseUrl(url);
   const host = U.host;
   if (!host) return { ok: false, msg: 'Alamat kosong.' };
-  P._httpHost = host; P._httpPath = U.path; P._httpPort = U.port;
-  try { return httpGet2(P, hostId, host); } finally { delete P._httpHost; delete P._httpPath; delete P._httpPort; }
+  const px = proxyFor(P.devices[hostId], host);
+  let r = px ? httpProxy(P, hostId, url, px) : httpPlain(P, hostId, U);
+  /* follow a redirect (302), like a browser */
+  for (let n = 0; r && r.redirect && n < 5; n++) {
+    const to = /^https?:\/\//i.test(r.redirect) ? r.redirect : 'http://' + r.redirect; const T = parseUrl(to);
+    r = proxyFor(P.devices[hostId], T.host) ? httpProxy(P, hostId, to, px) : httpPlain(P, hostId, T); r.finalUrl = to;
+  }
+  return r;
 }
+function httpPlain(P, hostId, U) {
+  P._httpHost = U.host; P._httpPath = U.path; P._httpPort = U.port; P._httpTls = U.scheme === 'https';
+  try { return httpGet2(P, hostId, U.host); } finally { delete P._httpHost; delete P._httpPath; delete P._httpPort; delete P._httpTls; }
+}
+/* proxy settings of a client PC/phone: d.proxy = { on, host, port, local, except } */
+function proxyFor(H, host) {
+  const p = H && H.proxy; if (!p || !p.on || !p.host) return null;
+  host = String(host).toLowerCase();
+  if (host === 'localhost' || /^127\./.test(host)) return null;
+  if (p.local && !host.includes('.')) return null;
+  if (String(p.except || '').split(/[;,]/).map(x => x.trim()).filter(Boolean).some(x => NL.MT.wild(x, host))) return null;
+  return p;
+}
+NL.proxyFor = proxyFor;
+/* request through an explicitly configured proxy: absolute URL for http, CONNECT for https */
+function httpProxy(P, srcId, url, px) {
+  const U = parseUrl(url); const S0 = P.devices[srcId]; const port = +px.port || 8080;
+  const dn = ip2n(px.host) != null ? { ok: true, ip: px.host } : S0.type === 'mikrotik' ? NL.MT.resolveName(P, S0, px.host) : dnsLookup(P, srcId, px.host);
+  if (!dn.ok) return { ok: false, kind: 'proxy', msg: 'Alamat proxy ' + px.host + ' tidak dapat ditemukan.' };
+  const K = ['_httpHost', '_httpPath', '_httpPort', '_httpTls', '_proxying']; const had = K.map(k => P[k]);
+  P._httpHost = U.host; P._httpPath = U.path; P._httpPort = port; P._proxying = { port: U.port, tls: U.scheme === 'https' }; delete P._httpTls;
+  try {
+    const r = ping(P, srcId, dn.ip, 'tcp', port);
+    if (!r.ok && r.reason === 'hotspot') return NL.MT.hotspotPage(P, P.devices[r.at], srcId, r.hs, U.host);
+    if (!r.ok) return { ok: false, kind: 'proxy', refused: r.reason === 'refused', msg: 'Proxy ' + px.host + ':' + port + (r.reason === 'refused' ? ' menolak koneksi. Aktifkan IP > Web Proxy (Enabled) dan cocokkan port-nya.' : ' tidak menjawab. Periksa alamat proxy dan firewall chain input di router.') };
+    const S = P.devices[r.dstDev];
+    if (S.type !== 'mikrotik') return { ok: false, kind: 'proxy', msg: dn.ip + ':' + port + ' bukan web proxy yang disimulasikan NetLab (gunakan IP > Web Proxy di MikroTik).' };
+    return NL.MT.httpServe(P, S, srcId, r.fwd.pkt, U.host);
+  } finally { K.forEach((k, i) => { if (had[i] === undefined) delete P[k]; else P[k] = had[i]; }); }
+}
+NL.httpProxy = httpProxy;
+NL.hasAddrDev = (d, ip) => { const n = typeof ip === 'number' ? ip : ip2n(ip); return n != null && d.order.some(k => hasAddr(d.ports[k], n)); };
 function httpGet2(P, hostId, host) {
   const dn = dnsLookup(P, hostId, host);
   if (!dn.ok) return { ok: false, kind: dn.reason === 'nx' ? 'nx' : dn.reason === 'nodns' ? 'nodns' : 'dnsto', msg: dn.reason === 'nx' ? 'Nama host tidak ditemukan di server DNS.' : dn.reason === 'nodns' ? 'Alamat DNS server belum diisi pada IP Configuration.' : 'Server DNS tidak menjawab (Request Timeout).' };
@@ -3285,6 +3330,15 @@ function snmpDefaults(R) {
   if (!R['snmp-community']) { R['snmp-community'] = []; addItem(R, 'snmp-community', { name: 'public', addresses: '::/0', security: 'none', 'read-access': true, 'write-access': false, default: true }); }
 }
 MT.snmpDefaults = snmpDefaults;
+/* web proxy, layer7, mangle, raw and logging actions as shipped; also upgrades projects saved before these existed */
+const PROXY_DEF = MT.PROXY_DEF = { enabled: false, 'src-address': '::', port: '8080', anonymous: false, 'parent-proxy': '::', 'parent-proxy-port': 0, 'cache-administrator': 'webmaster', 'max-cache-size': 'unlimited', 'max-cache-object-size': 2048, 'cache-on-disk': false, 'max-client-connections': 600, 'max-server-connections': 600, 'max-fresh-time': '3d', 'serialize-connections': false, 'always-from-cache': false, 'cache-hit-dscp': 4, 'cache-path': 'web-proxy' };
+const LOGACT_DEF = MT.LOGACT_DEF = { memory: { type: 'memory', 'memory-lines': 1000, 'memory-stop-on-full': false }, disk: { type: 'disk', 'disk-file-name': 'log', 'disk-lines-per-file': 1000, 'disk-file-count': 2, 'disk-stop-on-full': false }, echo: { type: 'echo', remember: true }, remote: { type: 'remote', remote: '0.0.0.0', 'remote-port': 514, 'src-address': '0.0.0.0', 'bsd-syslog': false, 'syslog-facility': 'daemon' } };
+function featureDefaults(R) {
+  if (!R.proxy) R.proxy = Object.assign({}, PROXY_DEF);
+  for (const st of ['proxy-access', 'proxy-cache', 'proxy-direct', 'l7', 'fw-mangle', 'fw-raw']) if (!R[st]) R[st] = [];
+  if (!R['logging-action']) { R['logging-action'] = []; for (const [n, o] of Object.entries(LOGACT_DEF)) addItem(R, 'logging-action', Object.assign({ name: n, default: true }, o)); }
+}
+MT.featureDefaults = featureDefaults;
 function addItem(R, st, obj) {
   const it = Object.assign({ '.id': newId(R), disabled: false, comment: '' }, obj);
   (R[st] = R[st] || []).push(it);
@@ -3304,10 +3358,35 @@ MT.ifKey = function (d, name) {
   const it = d.ros.interface.find(i => i.name === name) || d.ros.interface.find(i => i.key === name);
   return it ? neg + it.key : null;
 };
+/* a log message goes to every action whose rule in /system logging matches all of its topics */
 function log(d, topics, msg) {
-  const L = d.ros.log || (d.ros.log = []);
-  L.push({ t: Date.now(), topics, msg });
-  if (L.length > 400) L.splice(0, L.length - 400);
+  const R = d.ros; const L = R.log || (R.log = []);
+  const tl = String(topics).split(','); const t = Date.now(); const done = new Set();
+  const acts = R['logging-action'] || [];
+  for (const r of R.logging || [{ topics: ['info'], action: 'memory' }]) {
+    if (r.disabled || done.has(r.action)) continue;
+    if (!(r.topics || []).every(x => x[0] === '!' ? !tl.includes(x.slice(1)) : tl.includes(x))) continue;
+    done.add(r.action);
+    const a = acts.find(x => x.name === r.action) || LOGACT_DEF[r.action]; if (!a) continue;
+    const m = r.prefix ? r.prefix + ': ' + msg : msg;
+    if (a.type === 'memory') { if (a['memory-stop-on-full'] && L.filter(x => !x.b).length >= Math.min(400, +a['memory-lines'] || 400)) continue; L.push({ t, topics, msg: m }); }
+    else if (a.type === 'disk') { L.push({ t, topics, msg: m, b: a.name || 'disk' }); diskLog(d, a, rosDate(t) + ' ' + rosTime(t) + ' ' + topics + ' ' + m); }
+  }
+  if (L.length > 900) { const cut = b => { const own = L.filter(x => (x.b || '') === b); return own.slice(-400); }; R.log = [...new Set(L.map(x => x.b || ''))].flatMap(cut).sort((x, y) => x.t - y.t); }
+}
+/* action "disk": log.0.txt is the current file; when full it becomes log.1.txt */
+function diskLog(d, a, line) {
+  const R = d.ros; const base = a['disk-file-name'] || 'log', max = Math.max(1, +a['disk-lines-per-file'] || 1000), n = Math.max(1, +a['disk-file-count'] || 2);
+  const F = R.file || (R.file = []); const nm = i => base + '.' + i + '.txt'; const get = i => F.find(f => f.name === nm(i));
+  let f = get(0);
+  if (f && (f.lines || 0) >= max) {
+    if (a['disk-stop-on-full'] && get(n - 1) && (get(n - 1).lines || 0) >= max) return;
+    const last = get(n - 1); if (last) F.splice(F.indexOf(last), 1);
+    for (let i = n - 2; i >= 0; i--) { const g = get(i); if (g) { g.name = nm(i + 1); g['.id'] = '*L' + g.name; } }
+    f = null;
+  }
+  if (!f) { f = { '.id': '*L' + nm(0), name: nm(0), type: '.txt file', size: 0, lines: 0, contents: '', 'creation-time': Date.now() }; F.push(f); }
+  f.contents = (f.contents || '') + line + '\n'; f.lines = (f.lines || 0) + 1; f.size = f.contents.length;
 }
 MT.log = log;
 
@@ -3329,7 +3408,7 @@ function baseRos(d, old) {
   R.clock = { 'time-zone-autodetect': true, 'time-zone-name': 'Asia/Makassar' };
   R.ntp = { enabled: false, mode: 'unicast', 'primary-ntp': '0.0.0.0', 'secondary-ntp': '0.0.0.0', 'server-dns-names': '' };
   R.discovery = { 'discover-interface-list': 'all', protocol: 'cdp,lldp,mndp' };
-  snmpDefaults(R);
+  snmpDefaults(R); featureDefaults(R);
   R.macsrv = { 'allowed-interface-list': 'all' };
   R.macwinbox = { 'allowed-interface-list': 'all' };
   R.bridgeset = { 'use-ip-firewall': false, 'use-ip-firewall-for-vlan': false, 'allow-fast-path': true };
@@ -3416,7 +3495,7 @@ MT.load = function (P, d) {
   d.cfg = d.cfg || { routes: [], acls: {}, vlans: {} };
   if (!d.ros) { d.ros = baseRos(d); defconf(d); }
   d.ros.hist = d.ros.hist || [];
-  snmpDefaults(d.ros);
+  snmpDefaults(d.ros); featureDefaults(d.ros);
   sync(P, d);
 };
 /* reset configuration (System > Reset Configuration) */
@@ -3442,6 +3521,7 @@ MT.snapshot = snapshot;
 MT.restore = function (P, d, snap) {
   const keep = { log: d.ros.log, file: d.ros.file, hist: d.ros.hist, redo: d.ros.redo };
   d.ros = Object.assign(JSON.parse(JSON.stringify(snap)), keep);
+  snmpDefaults(d.ros); featureDefaults(d.ros);
   sync(P, d);
 };
 function runScriptText(P, d, text) { if (MT.cli) MT.cli.runScript(P, d, text); }
@@ -3575,7 +3655,7 @@ function sync(P, d) {
     if (!dst) { r.invalid = true; continue; }
     if (r.type && r.type !== 'unicast') continue;
     const g = String(r.gateway || '').split(',')[0].trim();
-    const o = { net: n2ip(dst.net), mask: n2ip(dst.mask), ad: +r.distance || 1, ref: r['.id'] };
+    const o = { net: n2ip(dst.net), mask: n2ip(dst.mask), ad: +r.distance || 1, ref: r['.id'], rm: r['routing-mark'] || '' };
     if (ip2n(g) != null) o.nh = g;
     else { const k = MT.ifKey(d, g); if (!k) { r.invalid = true; continue; } o.ifn = k; }
     d.cfg.routes.push(o);
@@ -3695,8 +3775,24 @@ function newConn(d, o, pkt, inIf, outIf) {
 }
 function stKey(d) { return '_s' + d.id; }
 const PROTO_NAME = { icmp: 'ICMP', tcp: 'TCP', udp: 'UDP' };
+/* what a firewall can read inside a packet: HTTP request line + Host, or the server name (SNI) of a TLS hello */
+function pktText(pkt, l7) {
+  const a = pkt.app; if (!a) return '';
+  if (a.dns) return a.dns;
+  if (a.tls) return '\x16\x03\x01' + a.host;
+  if (a.proxy && a.connect) return 'CONNECT ' + a.host + ':443 HTTP/1.1\r\nHost: ' + a.host + ':443\r\n';
+  const ext = (/\.([a-z0-9]{2,4})(?:[?#]|$)/i.exec(a.path) || [])[1];
+  return 'GET ' + (a.proxy ? 'http://' + a.host : '') + a.path + ' HTTP/1.1\r\nHost: ' + a.host + '\r\n' + (l7 && ext && NL.INET && NL.INET.mime(ext) ? 'HTTP/1.1 200 OK\r\nContent-Type: ' + NL.INET.mime(ext) + '\r\n' : '');
+}
+/* RouterOS wildcards: * = any text, ? = one character; a leading ":" makes it a regular expression */
+function wild(p, s) {
+  p = String(p || ''); s = String(s || '');
+  try { if (p[0] === ':') return new RegExp(p.slice(1), 'i').test(s); return new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[\\s\\S]*').replace(/\?/g, '.') + '$', 'i').test(s); } catch (e) { return false; }
+}
+MT.wild = wild;
+function markOk(v, have) { return v === 'no-mark' ? !have : v === have; }
 function ruleMatch(d, r, x) {
-  const pkt = x.pkt;
+  const pkt = x.pkt; const st = pkt[stKey(d)] || {};
   const neg = (v, f) => { if (v == null || v === '' || (Array.isArray(v) && !v.length)) return true; const s = Array.isArray(v) ? v : String(v); if (typeof s === 'string' && s[0] === '!') return !f(s.slice(1)); return f(s); };
   if (r['ipsec-policy']) { if (!/none$/.test(r['ipsec-policy'])) return false; }
   if (!neg(r['src-address'], v => inSpec(v, pkt.src))) return false;
@@ -3714,6 +3810,12 @@ function ruleMatch(d, r, x) {
   if (!neg(r['src-address-list'], v => inAddrList(d, v, pkt.src))) return false;
   if (!neg(r['dst-address-list'], v => inAddrList(d, v, pkt.dst))) return false;
   if (!neg(r['icmp-options'], v => pkt.proto === 'icmp' && ((v.split(':')[0] === '8' && pkt.icmp === 'echo') || (v.split(':')[0] === '0' && pkt.icmp === 'echo-reply') || (v.split(':')[0] === '11' && pkt.icmp === 'ttl')))) return false;
+  if (!neg(r['content'], v => pktText(pkt).includes(v))) return false;
+  if (!neg(r['tls-host'], v => !!(pkt.app && pkt.app.tls) && wild(v, pkt.app.host))) return false;
+  if (r['layer7-protocol']) { const l = (d.ros.l7 || []).find(z => z.name === r['layer7-protocol']); let ok = false; if (l && l.regexp) try { ok = new RegExp(l.regexp, 'is').test(pktText(pkt, true)); } catch (e) { ok = false; } if (!ok) return false; }
+  if (!neg(r['connection-mark'], v => markOk(v, st.cmark || (st.conn && st.conn.cmark) || ''))) return false;
+  if (!neg(r['packet-mark'], v => markOk(v, st.pmark || ''))) return false;
+  if (!neg(r['routing-mark'], v => markOk(v, st.rmark || ''))) return false;
   if (r['src-mac-address']) { const e = d.arp[n2ip(pkt.src)]; if (!neg(r['src-mac-address'], v => !!e && normMac(e.mac) === normMac(v))) return false; }
   return true;
 }
@@ -3749,6 +3851,11 @@ function runChain(d, rules, chain, x, depth) {
       case 'reject': return 'reject';
       case 'add-src-to-address-list': addToList(d, r['address-list'], x.pkt.src, r['address-list-timeout']); break;
       case 'add-dst-to-address-list': addToList(d, r['address-list'], x.pkt.dst, r['address-list-timeout']); break;
+      case 'notrack': x.notrack = true; break;
+      case 'mark-connection': case 'mark-packet': case 'mark-routing': {
+        const s = x.pkt[stKey(d)]; if (s) { if (r.action === 'mark-packet') s.pmark = r['new-packet-mark'] || ''; else if (r.action === 'mark-routing') s.rmark = r['new-routing-mark'] || ''; else { s.cmark = r['new-connection-mark'] || ''; if (s.conn) s.conn.cmark = s.cmark; } }
+        if (r.passthrough === false) return 'accept'; break;
+      }
       case 'jump': if (depth < 8 && r['jump-target']) { const v = runChain(d, rules, r['jump-target'], x, depth + 1); if (v && v !== 'return') return v; } break;
       case 'return': return depth ? 'return' : null;
       default: break; // log, passthrough, fasttrack-connection
@@ -3762,6 +3869,7 @@ function filterVerdict(d, chain, x) {
   if (v === 'reject') return { reason: 'acl', fw: chain };
   return null;
 }
+const mangle = (d, chain, x) => { if ((d.ros['fw-mangle'] || []).length) runChain(d, d.ros['fw-mangle'], chain, x, 0); };
 /* NAT: returns true if a translation (or accept) happened */
 function natChain(d, chain, x, depth) {
   const pkt = x.pkt;
@@ -3792,22 +3900,29 @@ function natChain(d, chain, x, depth) {
 MT.prerouting = function (P, d, inIf, pkt) {
   if (d.ros.off) return { reason: 'drop' };
   const o = { src: pkt.src, dst: pkt.dst, dport: pkt.dport };
+  const R = d.ros; const rx = { pkt, inIf, outIf: null, state: 'untracked' };
+  if ((R['fw-raw'] || []).length && runChain(d, R['fw-raw'], 'prerouting', rx, 0) === 'drop') return { reason: 'fw', fw: 'raw' };
+  if (rx.notrack) { pkt[stKey(d)] = { state: 'untracked', conn: null, o, dnat: false, inIf }; return null; }
   const t = track(d, pkt);
-  let dnat = false;
+  const s = pkt[stKey(d)] = { state: t.state, conn: t.conn, o, dnat: false, re: t.re, inIf };
+  mangle(d, 'prerouting', { pkt, inIf, outIf: null, state: t.state });
   if (t.state === 'new') {
-    const x = { pkt, inIf, outIf: null, state: 'new' };
-    natChain(d, 'dstnat', x, 0);
-    dnat = pkt.dst !== o.dst || pkt.dport !== o.dport;
-  } else if (t.conn && t.conn.dstnat) dnat = true;
-  pkt[stKey(d)] = { state: t.state, conn: t.conn, o, dnat, re: t.re };
+    /* a hotspot client that has not logged in never reaches the user's dstnat rules */
+    const wait = pkt.proto === 'tcp' && R.hotspot.some(h => !h.disabled && h.interface === inIf) && !!hotspotBlock(P, d, inIf, pkt);
+    if (!wait) {
+      if (!hotspotProxy(P, d, inIf, pkt)) natChain(d, 'dstnat', { pkt, inIf, outIf: null, state: 'new' }, 0);
+      s.dnat = pkt.dst !== o.dst || pkt.dport !== o.dport;
+    }
+  } else if (t.conn && t.conn.dstnat) s.dnat = true;
   return null;
 };
 /* packet addressed to the MikroTik itself */
 MT.input = function (P, d, inIf, pkt) {
   const s = pkt[stKey(d)] || { state: 'new', o: { src: pkt.src, dst: pkt.dst, dport: pkt.dport } };
+  mangle(d, 'input', { pkt, inIf, outIf: null, state: s.state });
   const v = filterVerdict(d, 'input', { pkt, inIf, outIf: null, state: s.state, dnat: s.dnat });
   if (v) return v;
-  if (s.state === 'new') newConn(d, s.o, pkt, inIf, null);
+  if (s.state === 'new') newConn(d, s.o, pkt, inIf, null).cmark = s.cmark || '';
   return null;
 };
 /* after the routing decision: forward / output chains, hotspot, srcnat */
@@ -3817,8 +3932,11 @@ MT.postrouting = function (P, d, inIf, outIf, pkt, nh) {
   let s;
   if (inIf == null) {
     const o = { src: pkt.src, dst: pkt.dst, dport: pkt.dport };
-    const t = track(d, pkt);
-    s = { state: t.state, conn: t.conn, o, dnat: false };
+    const rx = { pkt, inIf: null, outIf, state: 'untracked' };
+    if ((R['fw-raw'] || []).length && runChain(d, R['fw-raw'], 'output', rx, 0) === 'drop') return { reason: 'fw', fw: 'raw' };
+    const t = rx.notrack ? { state: 'untracked', conn: null } : track(d, pkt);
+    s = pkt[stKey(d)] = { state: t.state, conn: t.conn, o, dnat: false };
+    mangle(d, 'output', { pkt, inIf: null, outIf, state: s.state });
     const v = filterVerdict(d, 'output', { pkt, inIf: null, outIf, state: s.state });
     if (v) return v;
   } else {
@@ -3826,12 +3944,14 @@ MT.postrouting = function (P, d, inIf, outIf, pkt, nh) {
     s = pkt[stKey(d)] || { state: 'new', o: { src: pkt.src, dst: pkt.dst, dport: pkt.dport } };
     const hs = hotspotBlock(P, d, inIf, pkt);
     if (hs) return hs;
+    mangle(d, 'forward', { pkt, inIf, outIf, state: s.state });
     const v = filterVerdict(d, 'forward', { pkt, inIf, outIf, state: s.state, dnat: s.dnat });
     if (v) return v;
   }
+  mangle(d, 'postrouting', { pkt, inIf, outIf, state: s.state });
   if (s.state === 'new') {
     natChain(d, 'srcnat', { pkt, inIf, outIf, nh, state: 'new' }, 0);
-    newConn(d, s.o, pkt, inIf, outIf);
+    newConn(d, s.o, pkt, inIf, outIf).cmark = s.cmark || '';
   } else if (s.re && s.conn && s.conn.srcnat) pkt.src = s.conn.tsrc;
   return null;
 };
@@ -3842,6 +3962,7 @@ MT.service = function (P, d, pkt) {
   if (pkt.proto === 'icmp') return null;
   if (pkt.proto === 'udp') { if (pkt.dport === 53 && !R.dns['allow-remote-requests']) return { reason: 'refused' }; if (pkt.dport === 161 && !(R.snmp && R.snmp.enabled)) return { reason: 'refused' }; return null; }
   if (pkt.proto === 'tcp') {
+    if (MT.proxyPort(d, pkt.dport)) return null;
     if (pkt.dport === 80 && hotspotIfFor(P, d, pkt.dst)) return null;
     const svc = R.service.find(s => +s.port === pkt.dport);
     if (!svc || svc.disabled) return { reason: 'refused' };
@@ -4004,6 +4125,20 @@ function hotspotBlock(P, d, inIf, pkt) {
   }
   return { reason: 'hotspot', hs: { dev: d.id, server: hs.name } };
 }
+MT.hotspotBlock = hotspotBlock;
+MT.rmark = (d, pkt) => { const s = pkt[stKey(d)]; return s && s.rmark || ''; };
+MT.pktState = (d, pkt) => pkt[stKey(d)] || null;
+/* user profile "Transparent Proxy = yes": HTTP of logged-in users goes through /ip proxy */
+function hotspotProxy(P, d, inIf, pkt) {
+  const R = d.ros;
+  if (pkt.proto !== 'tcp' || pkt.dport !== 80 || !R.proxy || !R.proxy.enabled || NL.hasAddr(d.ports[inIf] || {}, pkt.dst)) return false;
+  if (!R.hotspot.some(h => !h.disabled && h.interface === inIf)) return false;
+  const a = R['hotspot-active'].find(z => ip2n(z.address) === pkt.src); const u = a && R['hotspot-user'].find(z => z.name === a.user);
+  const up = u && R['hotspot-user-profile'].find(z => z.name === (u.profile || 'default'));
+  if (!up || !up['transparent-proxy']) return false;
+  const me = NL.addrFor(d.ports[inIf], pkt.src); if (me == null) return false;
+  pkt.dst = me; pkt.dport = parseInt(R.proxy.port, 10) || 8080; return true;
+}
 function activate(P, d, hs, u, ipn, mac, by) {
   const a = addItem(d.ros, 'hotspot-active', { server: hs.name, user: u.name, address: n2ip(ipn), 'mac-address': mtMac(mac), 'login-by': by, since: Date.now(), 'bytes-in': 0, 'bytes-out': 0 });
   u['last-login'] = Date.now();
@@ -4057,6 +4192,8 @@ MT.hotspotPage = function (P, d, hostId, hs, url) {
   return { ok: true, hotspot: { dev: d.id, server: hs.server, host: hostId, url }, html: '' };
 };
 MT.httpServe = function (P, S, hostId, pkt, url) {
+  if (MT.proxyPort(S, pkt.dport)) return MT.proxyServe(P, S, hostId, pkt, url);
+  if (P._proxying) return { ok: false, kind: 'proxy', msg: 'Port ' + pkt.dport + ' di router ' + S.ros.identity + ' bukan port Web Proxy. Periksa Port di IP > Web Proxy.' };
   const hs = hotspotIfFor(P, S, pkt.dst);
   if (hs) return MT.hotspotPage(P, S, hostId, { server: hs.name }, url);
   return { ok: true, html: '<html><body style="font-family:sans-serif;background:#f4f4f4"><div style="max-width:520px;margin:30px auto;background:#fff;border:1px solid #ccc;padding:20px"><h2 style="margin-top:0">RouterOS v' + MT.VERSION + '</h2><p>Halaman <b>WebFig</b> router ' + esc(S.ros.identity) + ' (' + n2ip(pkt.dst) + ').</p><p style="color:#555">WebFig belum disimulasikan di NetLab. Gunakan aplikasi <b>Winbox</b> di Desktop PC, atau Telnet/SSH dari Command Prompt untuk mengonfigurasi router ini.</p></div></body></html>' };
@@ -4076,8 +4213,9 @@ function queuesFor(d) {
   return out.concat(R['queue-simple']);
 }
 MT.queues = queuesFor;
-function queueMatch(d, q, ipn) {
+function queueMatch(d, q, ipn, pm) {
   if (q.disabled || !q.target) return false;
+  if (q['packet-marks'] && !String(q['packet-marks']).split(',').some(m => markOk(m.trim(), pm || ''))) return false;
   return String(q.target).split(',').some(t => { t = t.trim(); if (!t) return false; if (ip2n(t.split('/')[0]) != null) return inSpec(t, ipn); const k = MT.ifKey(d, t); return false; });
 }
 function linkMbps(P, d, i) {
@@ -4096,6 +4234,8 @@ function linkMbps(P, d, i) {
 MT.throughput = function (P, srcId, dst) {
   const r = NL.ping(P, srcId, dst, 'tcp', 80);
   if (!r.ok) { const r2 = NL.ping(P, srcId, dst); if (!r2.ok) return { ok: false, reason: r.reason }; return MT.throughputFrom(P, srcId, r2); }
+  /* port 80 redirected to the router's web proxy: measure the path to the real destination */
+  if (r.dstDev && P.devices[r.dstDev].type === 'mikrotik' && !NL.hasAddrDev(P.devices[r.dstDev], dst)) { const r2 = NL.ping(P, srcId, dst); if (r2.ok) return MT.throughputFrom(P, srcId, r2); }
   return MT.throughputFrom(P, srcId, r);
 };
 MT.throughputFrom = function (P, srcId, r) {
@@ -4104,7 +4244,7 @@ MT.throughputFrom = function (P, srcId, r) {
   const src = r.src;
   for (const hp of r.fwd.path) {
     const dv = P.devices[hp.d]; if (dv.type !== 'mikrotik') continue;
-    const q = queuesFor(dv).find(q => queueMatch(dv, q, src));
+    const ps = r.fwd.pkt && r.fwd.pkt[stKey(dv)]; const q = queuesFor(dv).find(q => queueMatch(dv, q, src, ps && ps.pmark));
     if (!q) continue;
     const pr = parsePair(q['max-limit']);
     if (pr.down && pr.down / 1e6 < down) { down = pr.down / 1e6; why = 'Simple Queue "' + q.name + '" di ' + dv.label + ' (' + q['max-limit'] + ')'; }
@@ -4220,9 +4360,110 @@ MT.restoreBackup = function (P, d, f) {
   if (!f || !f.data) return false;
   const keep = { log: d.ros.log, file: d.ros.file };
   d.ros = Object.assign(JSON.parse(f.data), keep, { hist: [], redo: [] });
+  snmpDefaults(d.ros); featureDefaults(d.ros);
   log(d, 'system,info', 'configuration restored from backup');
   MT.reboot(P, d);
   return true;
+};
+})();
+/* ===================== NetLab: RouterOS Web Proxy (/ip proxy) + SNTP client state ===================== */
+(function () {
+const NL = globalThis.NL; const MT = NL.MT;
+const { ip2n, n2ip } = NL.ip;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* is this TCP port served by the web proxy? */
+MT.proxyPort = function (d, port) {
+  const p = d.ros.proxy; if (!p || !p.enabled || !port) return false;
+  return String(p.port || '8080').split(',').some(x => +x.trim() === +port);
+};
+const stats = d => d._pxy || (d._pxy = { requests: 0, hits: 0, denied: 0, sent: 0, recv: 0, t0: Date.now(), conns: [] });
+MT.proxyStats = stats;
+MT.proxyCache = d => d._pcache || (d._pcache = {});
+
+function match(d, r, q) {
+  const src = r['src-address'], dst = r['dst-address'];
+  const neg = (v, f) => { if (v == null || v === '') return true; v = String(v); return v[0] === '!' ? !f(v.slice(1)) : f(v); };
+  return neg(src, v => MT.u.inSpec(v, q.src)) && neg(dst, v => q.dst != null && MT.u.inSpec(v, q.dst)) &&
+    neg(r['dst-port'], v => MT.u.portMatch(v, q.port)) && neg(r['local-port'], v => MT.u.portMatch(v, q.lport)) &&
+    neg(r['dst-host'], v => MT.wild(v, q.host)) && neg(r.path, v => q.method !== 'CONNECT' && MT.wild(v, q.path)) && neg(r.method, v => v === 'any' || v === q.method);
+}
+/* first matching rule wins; nothing matched = allowed */
+function verdict(d, st, q) {
+  for (const r of d.ros[st] || []) { if (r.disabled || !match(d, r, q)) continue; r.hits = (r.hits || 0) + 1; return r; }
+  return null;
+}
+/* the proxy's own error page (webproxy/error.html) */
+function page(S, me, code, title, url, why) {
+  const p = S.ros.proxy;
+  return { ok: true, status: code, proxyError: code, html: '<title>ERROR: ' + esc(title) + '</title><div style="font-family:Verdana,Arial,sans-serif;font-size:14px;color:#000;padding:6px 4px">' +
+    '<h1 style="font-size:24px;margin:0 0 10px">ERROR: ' + esc(title) + '</h1><hr><p>While trying to retrieve the URL <a href="' + esc(url) + '" style="word-break:break-all">' + esc(url) + '</a>:</p>' +
+    '<ul><li><b>' + esc(why) + '</b></li></ul><p>Your cache administrator is <a href="mailto:' + esc(p['cache-administrator']) + '">' + esc(p['cache-administrator']) + '</a>.</p><hr>' +
+    '<p style="font-style:italic;font-size:12px">Generated ' + new Date().toUTCString() + ' by ' + n2ip(me) + ' (Mikrotik HttpProxy)</p></div>' };
+}
+MT.proxyServe = function (P, S, hostId, pkt, host) {
+  const R = S.ros, cfg = R.proxy; const ex = P._proxying || null; const st = MT.pktState(S, pkt) || {};
+  host = String(host || P._httpHost || n2ip(pkt.dst)); const path = P._httpPath || '/';
+  /* hotspot clients must log in first, also when the proxy address is typed into the browser */
+  if (st.inIf) { const b = MT.hotspotBlock(P, S, st.inIf, pkt); if (b && b.reason === 'hotspot') return MT.hotspotPage(P, S, hostId, { server: b.hs.server }, host); if (b) return { ok: false, kind: 'timeout', msg: 'Request Timeout. Diblokir hotspot (IP Binding).' }; }
+  const tls = ex ? ex.tls : !!(P._httpTls || (P._httpPort || 80) === 443);
+  if (!ex && tls) return { ok: false, kind: 'sslproto', viaProxy: true, msg: 'HTTPS (port 443) dibelokkan ke Web Proxy. Proxy transparan RouterOS hanya memahami HTTP, jadi koneksi TLS gagal. Batasi rule redirect ke dst-port 80.' };
+  const port = ex ? ex.port : st.o && st.o.dport || P._httpPort || 80;
+  const url = (tls ? 'https' : 'http') + '://' + host + (port === (tls ? 443 : 80) ? '' : ':' + port) + (tls ? '' : path);
+  const s = stats(S); s.requests++;
+  const q = { src: pkt.src, host, path, port, lport: pkt.dport, method: tls ? 'CONNECT' : 'GET', dst: null };
+  const note = (act, cache) => {
+    MT.log(S, 'web-proxy,account', n2ip(pkt.src) + ' ' + q.method + ' ' + (tls ? host + ':' + port : url) + '  action=' + act + ' cache=' + cache);
+    s.conns.unshift({ t: Date.now(), src: n2ip(pkt.src), dst: q.dst != null ? n2ip(q.dst) : '', url, act }); s.conns.length = Math.min(40, s.conns.length);
+  };
+  const mine = !ex && !st.dnat && NL.hasAddrDev(S, pkt.dst);
+  if (cfg['src-address'] && !['::', '0.0.0.0', ''].includes(cfg['src-address']) && ip2n(cfg['src-address']) == null) cfg['src-address'] = '::';
+  if (mine) return page(S, pkt.dst, 400, 'Bad Request', url, 'Invalid request: this is a web proxy port, not a web server');
+  const lit = ip2n(host) != null; const dn = lit ? { ok: true, ip: host } : MT.resolveName(P, S, host);
+  if (dn.ok) q.dst = ip2n(dn.ip);
+  const r = verdict(S, 'proxy-access', q);
+  if (r && r.action === 'deny') {
+    s.denied++; note('deny', 'MISS');
+    if (tls) return { ok: false, kind: 'tunnel', status: 403, msg: 'Web Proxy router ' + R.identity + ' menolak CONNECT ' + host + ':443 (403 Forbidden, rule Access deny).' };
+    if (r['redirect-to']) return { ok: true, status: 302, redirect: r['redirect-to'], html: '' };
+    return page(S, pkt.dst, 403, 'Forbidden', url, 'Access Denied');
+  }
+  if (!dn.ok) { note('allow', 'MISS'); return tls ? { ok: false, kind: 'tunnel', status: 504, msg: 'Web Proxy tidak dapat menemukan alamat ' + host + '. Periksa IP > DNS di router.' } : page(S, pkt.dst, 504, 'Gateway Timeout', url, dn.reason === 'nx' ? 'Host name could not be resolved' : 'DNS server did not respond (check /ip dns on the router)'); }
+  const C = MT.proxyCache(S); const now = Date.now();
+  const cr = verdict(S, 'proxy-cache', q); const mayCache = !tls && cfg['max-cache-size'] !== 'none' && !(cr && cr.action === 'deny');
+  const hit = mayCache && C[url] && C[url].exp > now ? C[url] : null;
+  let res;
+  if (hit) { res = Object.assign({}, hit.res); hit.used = now; }
+  else {
+    const parent = ip2n(cfg['parent-proxy']) != null && cfg['parent-proxy'] !== '0.0.0.0' && +cfg['parent-proxy-port'] ? cfg['parent-proxy'] : null;
+    const dr = parent ? verdict(S, 'proxy-direct', q) : null;
+    if (parent && !(dr && dr.action === 'allow')) { if ((P._pxDepth || 0) > 3) res = { ok: false, msg: 'proxy loop' }; else { P._pxDepth = (P._pxDepth || 0) + 1; try { res = NL.httpProxy(P, S.id, (tls ? 'https' : 'http') + '://' + host + ':' + port + path, { host: parent, port: +cfg['parent-proxy-port'] }); } finally { P._pxDepth--; if (!P._pxDepth) delete P._pxDepth; } } }
+    else {
+      const K = ['_httpHost', '_httpPath', '_httpPort', '_httpTls', '_proxying']; const had = K.map(k => P[k]);
+      P._httpHost = host; P._httpPath = path; P._httpPort = port; P._httpTls = tls; delete P._proxying;
+      try { res = NL.httpTo(P, S.id, dn.ip, host); } finally { K.forEach((k, i) => { if (had[i] === undefined) delete P[k]; else P[k] = had[i]; }); }
+    }
+    if (mayCache && res && res.ok && !res.zabbix && !res.webmail && !res.hotspot && res.html != null) { const size = Math.max(1, Math.round((res.download ? res.download.mb * 1048576 : String(res.html).length) / 1024)); if (size <= (+cfg['max-cache-object-size'] || 2048)) C[url] = { url, res, size, exp: now + (MT.u.parseTime(cfg['max-fresh-time']) || 259200e3), t: now, used: now }; }
+  }
+  note('allow', hit ? 'HIT' : 'MISS');
+  if (!res || !res.ok) return tls ? { ok: false, kind: 'tunnel', status: 504, msg: 'Web Proxy tidak dapat menghubungi ' + host + ' (' + (res && res.msg || 'timeout') + ')' } : page(S, pkt.dst, res && res.refused ? 503 : 504, res && res.refused ? 'Service Unavailable' : 'Gateway Timeout', url, res && res.refused ? 'Connection refused' : 'Host unreachable or connection timed out');
+  if (hit) s.hits++;
+  const kb = res.download ? res.download.mb * 1024 : Math.max(1, Math.round(String(res.html || '').length / 1024)); s.sent += kb; if (!hit) s.recv += kb;
+  return Object.assign({}, res, { viaProxy: true });
+};
+
+/* ---------- SNTP client: which server answers, refreshed every few seconds ---------- */
+MT.ntpState = function (P, d) {
+  const n = d.ros.ntp; if (!n.enabled) { d._ntp = null; return { status: 'stopped' }; }
+  const key = [n.mode, n['primary-ntp'], n['secondary-ntp'], n['server-dns-names']].join('|'); const c = d._ntp; const now = Date.now();
+  if (c && c.key === key && now - c.t < (c.status === 'synchronized' ? 20000 : 4000)) return c;
+  const list = [n['primary-ntp'], n['secondary-ntp']].filter(x => x && x !== '0.0.0.0' && ip2n(x) != null).map(ip => ({ ip }));
+  for (const nm of String(n['server-dns-names'] || '').split(',').map(x => x.trim()).filter(Boolean)) { const r = ip2n(nm) != null ? { ok: true, ip: nm } : MT.resolveName(P, d, nm); if (r.ok) list.push({ ip: r.ip, name: nm }); }
+  let out = { status: 'waiting' };
+  for (const s of list) { const r = NL.ping(P, d.id, s.ip, 'udp', 123); if (r.ok) { out = { status: 'synchronized', server: s.ip, name: s.name || '', adj: ((s.ip.length * 37 + now % 90) % 180 - 90) / 10 }; break; } out = { status: 'timeout' }; }
+  if (out.status === 'synchronized' && (!c || c.status !== 'synchronized')) MT.log(d, 'system,clock,info', 'time synchronized with ' + out.server);
+  d._ntp = Object.assign(out, { key, t: now, last: out.status === 'synchronized' ? now : c && c.last || 0 });
+  return d._ntp;
 };
 })();
 /* ===================== NetLab: RouterOS menu schema (shared by Winbox + CLI) ===================== */
@@ -4622,32 +4863,53 @@ T('route', {
 });
 /* firewall */
 const CSTATES = ['established', 'related', 'new', 'invalid', 'untracked'];
-const fwFields = (nat) => [
-  F('chain', 'Chain', 'e', { o: nat ? ['srcnat', 'dstnat'] : ['input', 'forward', 'output'], free: true, req: true }),
+/* kind: false = filter, true = NAT, 'mangle', 'raw' */
+const FW_CHAINS = { filter: ['input', 'forward', 'output'], nat: ['srcnat', 'dstnat'], mangle: ['prerouting', 'input', 'forward', 'output', 'postrouting'], raw: ['prerouting', 'output'] };
+const FW_ACTIONS = {
+  filter: ['accept', 'add-dst-to-address-list', 'add-src-to-address-list', 'drop', 'fasttrack-connection', 'jump', 'log', 'passthrough', 'reject', 'return', 'tarpit'],
+  nat: ['accept', 'add-dst-to-address-list', 'add-src-to-address-list', 'dst-nat', 'jump', 'log', 'masquerade', 'netmap', 'passthrough', 'redirect', 'return', 'same', 'src-nat'],
+  mangle: ['accept', 'add-dst-to-address-list', 'add-src-to-address-list', 'jump', 'log', 'mark-connection', 'mark-packet', 'mark-routing', 'passthrough', 'return'],
+  raw: ['accept', 'add-dst-to-address-list', 'add-src-to-address-list', 'drop', 'jump', 'log', 'notrack', 'passthrough', 'return'],
+};
+const marks = k => d => [...new Set((d.ros['fw-mangle'] || []).map(r => r[k]).filter(Boolean))].concat('no-mark');
+const fwFields = kind => { const nat = kind === 'nat', raw = kind === 'raw', mg = kind === 'mangle'; return [
+  F('chain', 'Chain', 'e', { o: FW_CHAINS[kind], free: true, req: true }),
   F('src-address', 'Src. Address', 'addr', { neg: true }), F('dst-address', 'Dst. Address', 'addr', { neg: true }),
   F('protocol', 'Protocol', 'e', { o: ['icmp', 'tcp', 'udp', 'gre', 'ipsec-esp', 'ospf', 'igmp', 'l2tp', 'sctp'], free: true, neg: true }),
   F('src-port', 'Src. Port', 's', { neg: true }), F('dst-port', 'Dst. Port', 's', { neg: true }), F('any-port', 'Any. Port', 's', { neg: true }),
   F('in-interface', 'In. Interface', 'if', { neg: true, ifk: IFP.any }), F('out-interface', 'Out. Interface', 'if', { neg: true, ifk: IFP.any }),
   F('in-interface-list', 'In. Interface List', 'ifl', { neg: true }), F('out-interface-list', 'Out. Interface List', 'ifl', { neg: true }),
-  F('connection-state', 'Connection State', 'ms', { o: CSTATES }), F('connection-nat-state', 'Connection NAT State', 's', { neg: true, hint: 'srcnat, dstnat' }),
+  raw ? null : F('packet-mark', 'Packet Mark', 'e', { neg: true, free: true, o: marks('new-packet-mark') }), raw ? null : F('connection-mark', 'Connection Mark', 'e', { neg: true, free: true, o: marks('new-connection-mark') }), raw ? null : F('routing-mark', 'Routing Mark', 'e', { neg: true, free: true, o: marks('new-routing-mark') }),
+  raw ? null : F('connection-state', 'Connection State', 'ms', { o: CSTATES }), raw ? null : F('connection-nat-state', 'Connection NAT State', 's', { neg: true, hint: 'srcnat, dstnat' }),
   F('src-address-list', 'Src. Address List', 's', { tab: 'Advanced', neg: true, list: 'address-list' }), F('dst-address-list', 'Dst. Address List', 's', { tab: 'Advanced', neg: true, list: 'address-list' }),
+  raw ? null : F('layer7-protocol', 'Layer7 Protocol', 'ref', { tab: 'Advanced', ref: 'l7', ext: [''] }),
+  F('content', 'Content', 's', { tab: 'Advanced', neg: true, hint: 'contoh .mp3' }),
   F('src-mac-address', 'Src. MAC Address', 'mac', { tab: 'Advanced', neg: true }), F('icmp-options', 'ICMP Options', 's', { tab: 'Advanced', neg: true, hint: '8:0 = echo request' }), F('ipsec-policy', 'IPsec Policy', 's', { tab: 'Advanced' }),
-  F('action', 'Action', 'e', { tab: 'Action', o: nat ? ['accept', 'add-dst-to-address-list', 'add-src-to-address-list', 'dst-nat', 'jump', 'log', 'masquerade', 'netmap', 'passthrough', 'redirect', 'return', 'same', 'src-nat'] : ['accept', 'add-dst-to-address-list', 'add-src-to-address-list', 'drop', 'fasttrack-connection', 'jump', 'log', 'passthrough', 'reject', 'return', 'tarpit'], def: 'accept' }),
+  F('tls-host', 'TLS Host', 's', { tab: 'Advanced', neg: true, hint: 'contoh *.linux.org' }),
+  F('action', 'Action', 'e', { tab: 'Action', o: FW_ACTIONS[kind], def: 'accept' }),
   F('log', 'Log', 'b', { tab: 'Action', def: false }), F('log-prefix', 'Log Prefix', 's', { tab: 'Action' }),
-  nat ? F('to-addresses', 'To Addresses', 'addr', { tab: 'Action' }) : F('reject-with', 'Reject With', 'e', { tab: 'Action', o: ['icmp-network-unreachable', 'icmp-host-unreachable', 'icmp-port-unreachable', 'icmp-protocol-unreachable', 'icmp-admin-prohibited', 'tcp-reset'] }),
+  mg ? F('new-connection-mark', 'New Connection Mark', 'e', { tab: 'Action', free: true, o: marks('new-connection-mark'), hide: x => x.action !== 'mark-connection' }) : null,
+  mg ? F('new-packet-mark', 'New Packet Mark', 'e', { tab: 'Action', free: true, o: marks('new-packet-mark'), hide: x => x.action !== 'mark-packet' }) : null,
+  mg ? F('new-routing-mark', 'New Routing Mark', 'e', { tab: 'Action', free: true, o: marks('new-routing-mark'), hide: x => x.action !== 'mark-routing' }) : null,
+  mg ? F('passthrough', 'Passthrough', 'b', { tab: 'Action', def: true, hide: x => !/^mark-/.test(x.action || '') }) : null,
+  nat ? F('to-addresses', 'To Addresses', 'addr', { tab: 'Action' }) : null,
+  kind === 'filter' ? F('reject-with', 'Reject With', 'e', { tab: 'Action', o: ['icmp-network-unreachable', 'icmp-host-unreachable', 'icmp-port-unreachable', 'icmp-protocol-unreachable', 'icmp-admin-prohibited', 'tcp-reset'] }) : null,
   nat ? F('to-ports', 'To Ports', 's', { tab: 'Action' }) : null,
   F('jump-target', 'Jump Target', 's', { tab: 'Action' }), F('address-list', 'Address List', 's', { tab: 'Action' }), F('address-list-timeout', 'Timeout', 's', { tab: 'Action' }),
   F('bytes', 'Bytes', 'ro', { tab: 'Statistics', f: (P, d, it) => String(it.bytes || 0) }), F('packets', 'Packets', 'ro', { tab: 'Statistics', f: (P, d, it) => String(it.packets || 0) }),
-].filter(Boolean);
+].filter(Boolean); };
 const negIf = (d, v) => v ? MT.ifName(d, v) : '';
-const fwCols = nat => [
+const fwCols = kind => { const nat = kind === 'nat'; return [
   C('#', '#', 30, (P, d, it, i) => String(i), { idx: 1, nocli: 1 }), C('action', 'Action', 90, (P, d, it) => it.action, { act: 1 }), C('chain', 'Chain', 70, (P, d, it) => it.chain), C('src-address', 'Src. Address', 100, (P, d, it) => it['src-address'] || ''), C('dst-address', 'Dst. Address', 100, (P, d, it) => it['dst-address'] || ''),
   C('protocol', 'Proto...', 60, (P, d, it) => it.protocol ? (String(it.protocol).replace(/^!/, '! ') + ' (' + ({ icmp: 'icmp', tcp: 'tcp', udp: 'udp' }[String(it.protocol).replace('!', '')] || it.protocol) + ')').replace(/ \(.*\)$/, '') : ''), C('src-port', 'Src. Port', 60, (P, d, it) => it['src-port'] || ''), C('dst-port', 'Dst. Port', 60, (P, d, it) => it['dst-port'] || ''),
   C('in-interface', 'In. Inter...', 70, (P, d, it) => negIf(d, it['in-interface'])), C('out-interface', 'Out. Int...', 70, (P, d, it) => negIf(d, it['out-interface'])), C('in-interface-list', 'In. Inter... List', 80, (P, d, it) => it['in-interface-list'] || ''), C('out-interface-list', 'Out. Int... List', 80, (P, d, it) => it['out-interface-list'] || ''),
   nat ? C('to-addresses', 'To Addresses', 90, (P, d, it) => it['to-addresses'] || '') : null, nat ? C('to-ports', 'To Ports', 60, (P, d, it) => it['to-ports'] || '') : null,
+  kind === 'mangle' ? C('new-mark', 'New Mark', 100, (P, d, it) => it['new-connection-mark'] || it['new-packet-mark'] || it['new-routing-mark'] || '', { nocli: 1 }) : null,
+  C('content', 'Content', 70, (P, d, it) => it.content || ''), C('tls-host', 'TLS Host', 90, (P, d, it) => it['tls-host'] || ''), kind === 'raw' ? null : C('layer7-protocol', 'Layer7 Protocol', 90, (P, d, it) => it['layer7-protocol'] || ''),
   C('bytes', 'Bytes', 70, (P, d, it) => bytes(it.bytes), { num: 1, nocli: 1 }), C('packets', 'Packets', 60, (P, d, it) => String(it.packets || 0), { num: 1, nocli: 1 }),
-].filter(Boolean);
-function fwValid(P, d, it, nat) {
+].filter(Boolean); };
+function fwValid(P, d, it, kind) {
+  const nat = kind === 'nat';
   if (!it.chain) return 'chain required';
   if (nat && ['masquerade', 'src-nat', 'same'].includes(it.action) && it.chain !== 'srcnat') return 'failure: ' + it.action + ' action is only valid in srcnat chain';
   if (nat && ['dst-nat', 'redirect'].includes(it.action) && it.chain !== 'dstnat') return 'failure: ' + it.action + ' action is only valid in dstnat chain';
@@ -4655,12 +4917,25 @@ function fwValid(P, d, it, nat) {
   for (const k of ['src-address', 'dst-address', 'to-addresses']) if (it[k] && !U.specRange(String(it[k]).replace(/^!/, ''))) return 'invalid value for argument ' + k;
   if ((it['dst-port'] || it['src-port'] || it['to-ports']) && !['tcp', 'udp', '6', '17'].includes(String(it.protocol || '').replace('!', '')) && !(nat && !it['dst-port'] && !it['src-port'])) return 'failure: dst-port/src-port can be used only with protocol tcp or udp';
   if (it.action === 'jump' && !it['jump-target']) return 'failure: jump-target required';
+  if (it['tls-host'] && !['tcp', '6'].includes(String(it.protocol || ''))) return 'failure: tls-host can be used only with protocol tcp';
+  if (kind === 'mangle') { const m = { 'mark-connection': 'new-connection-mark', 'mark-packet': 'new-packet-mark', 'mark-routing': 'new-routing-mark' }; for (const [ac, k] of Object.entries(m)) { if (it.action === ac && !it[k]) return 'failure: ' + k + ' required'; if (it.action !== ac) it[k] = ''; } if (it.action === 'mark-routing' && !['prerouting', 'output'].includes(it.chain) && FW_CHAINS.mangle.includes(it.chain)) return 'failure: mark-routing is valid only in prerouting and output chains'; }
+  if (kind === 'raw' && it['out-interface'] && it.chain === 'prerouting') return 'failure: outgoing interface matching not possible in input and prerouting chains';
   return '';
 }
 const fwFlags = (P, d, it) => (it.disabled ? 'X' : '') + (it.invalid ? 'I' : '') + (it.dynamic ? 'D' : '');
 const resetCounters = { 'reset-counters': 1, 'reset-counters-all': 1 };
-T('fw-filter', { cli: '/ip firewall filter', st: 'fw-filter', title: 'Filter Rules', item: 'Firewall Rule', label: (it, i) => String(i), make: () => ({ chain: 'forward', action: 'accept', bytes: 0, packets: 0 }), fields: fwFields(false), cols: fwCols(false), flags: fwFlags, legend: 'X - disabled, I - invalid, D - dynamic', valid: (P, d, it) => fwValid(P, d, it, false), ordered: true, cmds: resetCounters });
-T('fw-nat', { cli: '/ip firewall nat', st: 'fw-nat', title: 'NAT', item: 'NAT Rule', label: (it, i) => String(i), make: () => ({ chain: 'srcnat', action: 'accept', bytes: 0, packets: 0 }), fields: fwFields(true), cols: fwCols(true), flags: fwFlags, legend: 'X - disabled, I - invalid, D - dynamic', valid: (P, d, it) => fwValid(P, d, it, true), ordered: true, cmds: resetCounters, after: (P, d) => { d._ct = []; } });
+T('fw-filter', { cli: '/ip firewall filter', st: 'fw-filter', title: 'Filter Rules', item: 'Firewall Rule', label: (it, i) => String(i), make: () => ({ chain: 'forward', action: 'accept', bytes: 0, packets: 0 }), fields: fwFields('filter'), cols: fwCols('filter'), flags: fwFlags, legend: 'X - disabled, I - invalid, D - dynamic', valid: (P, d, it) => fwValid(P, d, it, 'filter'), ordered: true, cmds: resetCounters });
+T('fw-nat', { cli: '/ip firewall nat', st: 'fw-nat', title: 'NAT', item: 'NAT Rule', label: (it, i) => String(i), make: () => ({ chain: 'srcnat', action: 'accept', bytes: 0, packets: 0 }), fields: fwFields('nat'), cols: fwCols('nat'), flags: fwFlags, legend: 'X - disabled, I - invalid, D - dynamic', valid: (P, d, it) => fwValid(P, d, it, 'nat'), ordered: true, cmds: resetCounters, after: (P, d) => { d._ct = []; } });
+T('fw-mangle', { cli: '/ip firewall mangle', st: 'fw-mangle', title: 'Mangle', item: 'Mangle Rule', label: (it, i) => String(i), make: () => ({ chain: 'prerouting', action: 'accept', passthrough: true, bytes: 0, packets: 0 }), fields: fwFields('mangle'), cols: fwCols('mangle'), flags: fwFlags, legend: 'X - disabled, I - invalid, D - dynamic', valid: (P, d, it) => fwValid(P, d, it, 'mangle'), ordered: true, cmds: resetCounters });
+T('fw-raw', { cli: '/ip firewall raw', st: 'fw-raw', title: 'Raw', item: 'Raw Rule', label: (it, i) => String(i), make: () => ({ chain: 'prerouting', action: 'accept', bytes: 0, packets: 0 }), fields: fwFields('raw'), cols: fwCols('raw'), flags: fwFlags, legend: 'X - disabled, I - invalid, D - dynamic', valid: (P, d, it) => fwValid(P, d, it, 'raw'), ordered: true, cmds: resetCounters });
+T('l7', {
+  cli: '/ip firewall layer7-protocol', st: 'l7', title: 'Layer7 Protocols', item: 'Firewall L7 Protocol', nameKey: 'name', noDisable: true,
+  make: d => ({ name: 'layer7-protocol' + ((d.ros.l7 || []).length + 1), regexp: '' }),
+  fields: [F('name', 'Name', 's', { req: true }), F('regexp', 'Regexp', 'tx')],
+  cols: [C('name', 'Name', 120, (P, d, it) => it.name), C('regexp', 'Regexp', 320, (P, d, it) => it.regexp || '')], flags: () => '', legend: '',
+  valid: (P, d, it) => { if (!it.name) return 'name required'; if (d.ros.l7.some(x => x !== it && x.name === it.name)) return 'failure: item with such name already exists'; try { new RegExp(it.regexp || ''); } catch (e) { return 'failure: bad regexp'; } return ''; },
+  noRemove: (it, d) => d && ['fw-filter', 'fw-nat', 'fw-mangle'].some(k => d.ros[k].some(r => r['layer7-protocol'] === it.name)) ? 'failure: in use by firewall rule' : '',
+});
 T('address-list', {
   cli: '/ip firewall address-list', st: 'address-list', title: 'Address Lists', item: 'Firewall Address List',
   make: () => ({ list: '', address: '', timeout: '' }),
@@ -4683,6 +4958,36 @@ T('service-port', {
   rows: () => [['ftp', '21'], ['tftp', '69'], ['irc', '6667'], ['h323', ''], ['sip', '5060,5061'], ['pptp', ''], ['udplite', ''], ['dccp', ''], ['sctp', '']].map(([n, p]) => ({ '.id': 'P' + n, name: n, ports: p })),
   fields: [F('name', 'Name', 'ro'), F('ports', 'Ports', 'ro')],
   cols: [C('name', 'Name', 90, (P, d, it) => it.name), C('ports', 'Ports', 90, (P, d, it) => it.ports)], flags: () => '', legend: 'X - disabled, I - invalid',
+});
+/* web proxy */
+T('proxy', {
+  cli: '/ip proxy', settings: 'proxy', title: 'Web Proxy Settings',
+  fields: [F('enabled', 'Enabled', 'b'), F('src-address', 'Src. Address', 's'), F('port', 'Port', 's'), F('anonymous', 'Anonymous', 'b'), F('parent-proxy', 'Parent Proxy', 's'), F('parent-proxy-port', 'Parent Proxy Port', 'n'), F('cache-administrator', 'Cache Administrator', 's'),
+    F('max-cache-size', 'Max. Cache Size', 'e', { o: ['none', 'unlimited'], free: true, unit: 'KiB' }), F('max-cache-object-size', 'Max Cache Object Size', 'n', { unit: 'KiB' }), F('cache-on-disk', 'Cache On Disk', 'b'), F('max-client-connections', 'Max. Client Connections', 'n'), F('max-server-connections', 'Max. Server Connections', 'n'), F('max-fresh-time', 'Max Fresh Time', 'time'), F('serialize-connections', 'Serialize Connections', 'b'), F('always-from-cache', 'Always From Cache', 'b'), F('cache-hit-dscp', 'Cache Hit DSCP (TOS)', 'n'), F('cache-path', 'Cache Path', 's'),
+    F('uptime', 'Uptime', 'ro', { tab: 'Status', f: (P, d) => d.ros.proxy.enabled ? U.fmtClock(Date.now() - MT.proxyStats(d).t0) : '' }), F('requests', 'Requests', 'ro', { tab: 'Status', f: (P, d) => String(MT.proxyStats(d).requests) }), F('hits', 'Hits', 'ro', { tab: 'Status', f: (P, d) => String(MT.proxyStats(d).hits) }), F('denied', 'Denied (NetLab)', 'ro', { tab: 'Status', f: (P, d) => String(MT.proxyStats(d).denied) }), F('cache-used', 'Cache Used', 'ro', { tab: 'Status', f: (P, d) => Object.values(MT.proxyCache(d)).reduce((n, x) => n + x.size, 0) + ' KiB' }), F('received-from-servers', 'Received From Servers', 'ro', { tab: 'Status', f: (P, d) => MT.proxyStats(d).recv + ' KiB' }), F('sent-to-clients', 'Sent To Clients', 'ro', { tab: 'Status', f: (P, d) => MT.proxyStats(d).sent + ' KiB' })],
+  valid: (P, d, it) => { const ports = String(it.port || '').split(','); if (!ports.every(p => /^\d+$/.test(p.trim()) && +p > 0 && +p < 65536)) return 'invalid value for argument port'; const busy = d.ros.service.find(s => !s.disabled && ports.some(p => +p === +s.port)); if (it.enabled && busy) return 'failure: port ' + busy.port + ' is already used by service ' + busy.name; if (!/^(none|unlimited|\d+)$/.test(String(it['max-cache-size']))) return 'invalid value for argument max-cache-size'; if (it['parent-proxy'] && it['parent-proxy'] !== '::' && ip2n(it['parent-proxy']) == null) return 'invalid value for argument parent-proxy'; return ''; },
+  after: (P, d) => { d._ct = []; },
+});
+const pxRule = (id, sub, title) => T(id, {
+  cli: '/ip proxy ' + sub, st: id, title, item: 'Web Proxy Rule', ordered: true, label: (it, i) => String(i),
+  make: () => ({ action: 'allow', hits: 0 }),
+  fields: [F('src-address', 'Src. Address', 'addr', { neg: true }), F('dst-address', 'Dst. Address', 'addr', { neg: true }), F('dst-port', 'Dst. Port', 's', { neg: true }), F('local-port', 'Local Port', 's', { neg: true }), F('dst-host', 'Dst. Host', 's', { hint: 'contoh www.linux.org' }), F('path', 'Path', 's', { hint: 'contoh *.mp3' }), F('method', 'Method', 'e', { o: ['', 'CONNECT', 'DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'TRACE'] }), F('action', 'Action', 'e', { o: ['allow', 'deny'], def: 'allow' }), id === 'proxy-access' ? F('redirect-to', 'Redirect To', 's', { hide: x => x.action !== 'deny' }) : null, F('hits', 'Hits', 'ro', { f: (P, d, it) => String(it.hits || 0) })].filter(Boolean),
+  cols: [C('#', '#', 30, (P, d, it, i) => String(i), { idx: 1, nocli: 1 }), C('src-address', 'Src. Address', 100, (P, d, it) => it['src-address'] || ''), C('dst-address', 'Dst. Address', 100, (P, d, it) => it['dst-address'] || ''), C('dst-port', 'Dst. Port', 60, (P, d, it) => it['dst-port'] || ''), C('dst-host', 'Dst. Host', 130, (P, d, it) => it['dst-host'] || ''), C('path', 'Path', 90, (P, d, it) => it.path || ''), C('method', 'Method', 60, (P, d, it) => it.method || ''), C('action', 'Action', 60, (P, d, it) => it.action), id === 'proxy-access' ? C('redirect-to', 'Redirect To', 110, (P, d, it) => it['redirect-to'] || '') : null, C('hits', 'Hits', 50, (P, d, it) => String(it.hits || 0), { num: 1 })].filter(Boolean),
+  flags: (P, d, it) => it.disabled ? 'X' : '', legend: 'X - disabled', cmds: { 'reset-counters': 1, 'reset-counters-all': 1 },
+  after: (P, d) => { d._pcache = {}; },
+});
+pxRule('proxy-access', 'access', 'Web Proxy Access'); pxRule('proxy-cache', 'cache', 'Web Proxy Cache'); pxRule('proxy-direct', 'direct', 'Web Proxy Direct');
+T('proxy-conn', {
+  cli: '/ip proxy connections', title: 'Web Proxy Connections', item: 'Web Proxy Connection', ro: true,
+  rows: (P, d) => MT.proxyStats(d).conns.filter(c => Date.now() - c.t < 60e3).map((c, i) => Object.assign({ '.id': 'PC' + i }, c)),
+  fields: [F('src', 'Src. Address', 'ro'), F('dst', 'Dst. Address', 'ro'), F('url', 'URL', 'ro'), F('act', 'Action', 'ro')],
+  cols: [C('src-address', 'Src. Address', 110, (P, d, it) => it.src), C('dst-address', 'Dst. Address', 110, (P, d, it) => it.dst), C('uri', 'URL', 260, (P, d, it) => it.url), C('action', 'Action', 60, (P, d, it) => it.act), C('state', 'State', 60, () => 'idle')], flags: () => '', legend: '',
+});
+T('proxy-contents', {
+  cli: '/ip proxy cache-contents', title: 'Web Proxy Cache Contents', item: 'Cache Entry', ro: true,
+  rows: (P, d) => Object.values(MT.proxyCache(d)).map((c, i) => Object.assign({ '.id': 'CC' + i }, c)),
+  fields: [F('url', 'URI', 'ro'), F('size', 'File Size', 'ro', { f: (P, d, it) => it.size + ' KiB' })],
+  cols: [C('uri', 'URI', 300, (P, d, it) => it.url), C('file-size', 'File Size (KiB)', 90, (P, d, it) => String(it.size), { num: 1 }), C('last-accessed', 'Last Accessed', 100, (P, d, it) => U.fmtClock(Date.now() - it.used)), C('expires', 'Expires', 90, (P, d, it) => U.fmtClock(it.exp - Date.now()))], flags: () => '', legend: '',
 });
 /* hotspot */
 const hsRef = d => ['all'].concat(d.ros.hotspot.map(h => h.name));
@@ -4835,7 +5140,7 @@ T('queue-interface', {
 /* ---------- System ---------- */
 T('identity', { cli: '/system identity', settings: null, title: 'Identity', fields: [F('name', 'Identity', 's')], get: d => ({ name: d.ros.identity }), put: (d, v) => { if (v.name != null) d.ros.identity = v.name; }, valid: (P, d, it) => !it.name ? 'identity can not be empty' : '' });
 T('clock', { cli: '/system clock', settings: 'clock', title: 'Clock', fields: [F('time', 'Time', 'ro', { f: () => U.rosTime(Date.now()) }), F('date', 'Date', 'ro', { f: () => U.rosDate(Date.now()) }), F('time-zone-autodetect', 'Time Zone Autodetect', 'b'), F('time-zone-name', 'Time Zone Name', 'e', { o: ['manual', 'Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Asia/Pontianak', 'Asia/Singapore', 'Asia/Kuala_Lumpur', 'UTC'] }), F('gmt-offset', 'GMT Offset', 'ro', { f: (P, d) => ({ 'Asia/Jakarta': '+07:00', 'Asia/Pontianak': '+07:00', 'Asia/Makassar': '+08:00', 'Asia/Singapore': '+08:00', 'Asia/Kuala_Lumpur': '+08:00', 'Asia/Jayapura': '+09:00' })[d.ros.clock['time-zone-name']] || '+00:00' })] });
-T('ntp', { cli: '/system ntp client', settings: 'ntp', title: 'SNTP Client', fields: [F('enabled', 'Enabled', 'b'), F('mode', 'Mode', 'e', { o: ['unicast', 'broadcast', 'multicast', 'manycast'] }), F('primary-ntp', 'Primary NTP Server', 'ip'), F('secondary-ntp', 'Secondary NTP Server', 'ip'), F('server-dns-names', 'Server DNS Names', 's'), F('status', 'Status', 'ro', { f: (P, d) => { const n = d.ros.ntp; if (!n.enabled) return 'stopped'; const ip = n['primary-ntp'] !== '0.0.0.0' ? n['primary-ntp'] : n['secondary-ntp']; if (!ip || ip === '0.0.0.0') return 'waiting'; return NL.ping(P, d.id, ip, 'udp', 123).ok ? 'synchronized' : 'timeout'; } })] });
+T('ntp', { cli: '/system ntp client', settings: 'ntp', title: 'SNTP Client', fields: [F('enabled', 'Enabled', 'b'), F('mode', 'Mode', 'e', { o: ['unicast', 'broadcast', 'multicast', 'manycast'] }), F('primary-ntp', 'Primary NTP Server', 'ip'), F('secondary-ntp', 'Secondary NTP Server', 'ip'), F('server-dns-names', 'Server DNS Names', 's'), F('status', 'Status', 'ro', { f: (P, d) => MT.ntpState(P, d).status }), F('active-server', 'Active Server', 'ro', { f: (P, d) => MT.ntpState(P, d).server || '' }), F('last-update-from', 'Last Update From', 'ro', { f: (P, d) => { const n = MT.ntpState(P, d); return n.server ? n.server + (n.name ? ' (' + n.name + ')' : '') : ''; } }), F('last-update-before', 'Last Update Before', 'ro', { f: (P, d) => { const n = MT.ntpState(P, d); return n.last ? U.fmtClock(Date.now() - n.last) : ''; } }), F('last-adjustment', 'Last Adjustment', 'ro', { f: (P, d) => { const n = MT.ntpState(P, d); return n.server ? n.adj + 'ms' : ''; } })] });
 T('user', {
   cli: '/user', st: 'user', title: 'Users', item: 'User', nameKey: 'name',
   make: () => ({ name: '', group: 'read', address: '', password: '', 'last-logged-in': '' }),
@@ -4876,9 +5181,17 @@ T('script', {
 T('logging', {
   cli: '/system logging', st: 'logging', title: 'Logging Rules', item: 'Log Rule',
   make: () => ({ topics: ['info'], prefix: '', action: 'memory' }),
-  fields: [F('topics', 'Topics', 'ms', { o: ['account', 'critical', 'debug', 'dhcp', 'dns', 'error', 'firewall', 'hotspot', 'info', 'interface', 'system', 'warning', 'wireless'] }), F('prefix', 'Prefix', 's'), F('action', 'Action', 'e', { o: ['disk', 'echo', 'memory', 'remote'], def: 'memory' })],
+  fields: [F('topics', 'Topics', 'ms', { o: ['account', 'critical', 'debug', 'dhcp', 'dns', 'error', 'firewall', 'hotspot', 'info', 'interface', 'script', 'snmp', 'system', 'warning', 'web-proxy', 'wireless'] }), F('prefix', 'Prefix', 's'), F('action', 'Action', 'e', { o: d => (d.ros['logging-action'] || []).map(x => x.name).sort(), def: 'memory' })],
   cols: [C('topics', 'Topics', 160, (P, d, it) => (it.topics || []).join(',')), C('prefix', 'Prefix', 80, (P, d, it) => it.prefix || ''), C('action', 'Action', 80, (P, d, it) => it.action)],
   flags: (P, d, it) => (it.disabled ? 'X' : '') + (it.default ? '*' : ''), legend: 'X - disabled, I - invalid, * - default',
+});
+T('logging-action', {
+  cli: '/system logging action', st: 'logging-action', title: 'Logging Actions', item: 'Log Action', nameKey: 'name', noDisable: true,
+  make: d => ({ name: 'action' + ((d.ros['logging-action'] || []).length - 3), type: 'memory', 'memory-lines': 1000, 'memory-stop-on-full': false, 'disk-file-name': 'log', 'disk-lines-per-file': 1000, 'disk-file-count': 2, 'disk-stop-on-full': false, remember: true, remote: '0.0.0.0', 'remote-port': 514 }),
+  fields: [F('name', 'Name', 's', { req: true }), F('type', 'Type', 'e', { o: ['disk', 'echo', 'memory', 'remote'], def: 'memory' }), F('memory-lines', 'Lines', 'n', { hide: x => x.type !== 'memory' }), F('memory-stop-on-full', 'Stop on Full', 'b', { hide: x => x.type !== 'memory' }), F('disk-file-name', 'File Name', 's', { hide: x => x.type !== 'disk' }), F('disk-lines-per-file', 'Lines Per File', 'n', { hide: x => x.type !== 'disk' }), F('disk-file-count', 'File Count', 'n', { hide: x => x.type !== 'disk' }), F('disk-stop-on-full', 'Stop on Full', 'b', { hide: x => x.type !== 'disk' }), F('remember', 'Remember', 'b', { hide: x => x.type !== 'echo' }), F('remote', 'Remote Address', 'ip', { hide: x => x.type !== 'remote', note: 'NetLab: pengiriman log ke server syslog belum disimulasikan.' }), F('remote-port', 'Remote Port', 'n', { hide: x => x.type !== 'remote' })],
+  cols: [C('name', 'Name', 90, (P, d, it) => it.name), C('type', 'Type', 80, (P, d, it) => it.type), C('disk-file-name', 'File Name', 90, (P, d, it) => it.type === 'disk' ? it['disk-file-name'] : ''), C('remote', 'Remote Address', 110, (P, d, it) => it.type === 'remote' ? it.remote : '')],
+  flags: (P, d, it) => it.default ? '*' : '', legend: '* - default', noRemove: (it, d) => it.default ? 'failure: can not remove default action' : d && d.ros.logging.some(r => r.action === it.name) ? 'failure: action is in use' : '',
+  valid: (P, d, it) => !it.name ? 'name required' : d.ros['logging-action'].some(x => x !== it && x.name === it.name) ? 'failure: action with such name already exists' : it.type === 'disk' && !(+it['disk-lines-per-file'] >= 1 && +it['disk-file-count'] >= 1) ? 'value out of range (1..65535)' : '',
 });
 T('package', {
   cli: '/system package', title: 'Package List', item: 'Package', ro: true,
@@ -4914,19 +5227,20 @@ T('file', {
       out.push({ '.id': 'F' + dir, name: dir, type: 'directory', size: '', 'creation-time': d.ros.boot, sys: true });
       for (const [f, s] of [['login.html', 3389], ['logout.html', 1813], ['status.html', 2737], ['alogin.html', 1293], ['error.html', 898], ['redirect.html', 1279], ['rlogin.html', 1302], ['md5.js', 6586], ['img', '']]) out.push({ '.id': 'F' + dir + f, name: dir + '/' + f, type: s === '' ? 'directory' : f.endsWith('.js') ? '.js file' : '.html file', size: s, 'creation-time': d.ros.boot, sys: true });
     }
+    if (d.ros.proxy && d.ros.proxy.enabled) out.push({ '.id': 'Fwebproxy', name: 'webproxy', type: 'directory', size: '', 'creation-time': d.ros.boot, sys: true }, { '.id': 'Fwebproxyerr', name: 'webproxy/error.html', type: '.html file', size: 1002, 'creation-time': d.ros.boot, sys: true });
     out.push({ '.id': 'Fskins', name: 'skins', type: 'directory', size: '', 'creation-time': d.ros.boot, sys: true });
     return out;
   },
-  fields: [F('name', 'Name', 'ro'), F('type', 'Type', 'ro'), F('size', 'Size', 'ro', { f: (P, d, it) => it.size === '' ? '' : bytes(it.size) }), F('creation-time', 'Creation Time', 'ro', { f: (P, d, it) => U.rosDate(it['creation-time']) + ' ' + U.rosTime(it['creation-time']) }), F('contents', 'Contents', 'ro', { f: (P, d, it) => it.type === 'script' ? it.contents || '' : '' })],
+  fields: [F('name', 'Name', 'ro'), F('type', 'Type', 'ro'), F('size', 'Size', 'ro', { f: (P, d, it) => it.size === '' ? '' : bytes(it.size) }), F('creation-time', 'Creation Time', 'ro', { f: (P, d, it) => U.rosDate(it['creation-time']) + ' ' + U.rosTime(it['creation-time']) }), F('contents', 'Contents', 'ro', { f: (P, d, it) => it.type === 'script' || it.type === '.txt file' ? it.contents || '' : '' })],
   cols: [C('name', 'File Name', 200, (P, d, it) => it.name), C('type', 'Type', 90, (P, d, it) => it.type), C('size', 'Size', 70, (P, d, it) => it.size === '' ? '' : bytes(it.size)), C('creation-time', 'Creation Time', 140, (P, d, it) => U.rosDate(it['creation-time']) + ' ' + U.rosTime(it['creation-time']))],
   flags: () => '', legend: '',
   noRemove: it => it.sys ? 'failure: can not remove system file' : '',
 });
 T('log', {
   cli: '/log', title: 'Log', item: 'Log Entry', ro: true,
-  rows: (P, d) => (d.ros.log || []).map((l, i) => ({ '.id': 'L' + i, t: l.t, topics: l.topics, message: l.msg })),
+  rows: (P, d) => (d.ros.log || []).map((l, i) => ({ '.id': 'L' + i, t: l.t, topics: l.topics, message: l.msg, buf: l.b || 'memory' })),
   fields: [F('time', 'Time', 'ro', { f: (P, d, it) => U.logStamp(it.t) }), F('topics', 'Topics', 'ro'), F('message', 'Message', 'ro')],
-  cols: [C('time', 'Time', 110, (P, d, it) => U.logStamp(it.t)), C('buffer', 'Buffer', 60, () => 'memory', { nocli: 1 }), C('topics', 'Topics', 130, (P, d, it) => it.topics), C('message', 'Message', 420, (P, d, it) => it.message)],
+  cols: [C('time', 'Time', 110, (P, d, it) => U.logStamp(it.t)), C('buffer', 'Buffer', 60, (P, d, it) => it.buf, { nocli: 1 }), C('topics', 'Topics', 130, (P, d, it) => it.topics), C('message', 'Message', 420, (P, d, it) => it.message)],
   flags: () => '', legend: '',
 });
 T('history', {
@@ -5096,7 +5410,7 @@ const extra = {
   'system resource': ['print'], 'system routerboard': ['print'], 'system license': ['print'], 'system health': ['print'],
   tool: ['traceroute', 'ping', 'ip-scan', 'bandwidth-test', 'profile'],
   'ip dhcp-server': ['setup'], 'ip hotspot': ['setup'],
-  'interface wireless': ['scan'],
+  'interface wireless': ['scan'], 'ip proxy': ['clear-cache', 'reset-html'],
 };
 for (const [p, cs] of Object.entries(extra)) { const n = node(p ? p.split(' ') : []); for (const c of cs) n.cmds[c] = true; }
 const DESC = {
@@ -5106,7 +5420,7 @@ const DESC = {
   ping: 'Send ICMP Echo packets', quit: 'Quit console', undo: 'Undo previous action', redo: 'Redo previously undone action', password: 'Change password', import: 'Run exported configuration script', reboot: 'Reboot the system', shutdown: 'Shutdown the system', 'reset-configuration': 'Reset router configuration', setup: 'Run setup wizard', scan: 'Scan for wireless networks', traceroute: 'Trace route to host', 'ip-scan': 'Scan network for hosts', save: 'Save configuration backup', load: 'Load configuration backup', 'make-static': 'Make lease static', flush: 'Flush DNS cache', run: 'Run script', release: 'Release current lease', renew: 'Renew current lease', 'reset-counters': 'Reset counters', 'reset-counters-all': 'Reset all counters', 'cable-test': 'Test ethernet cable',
 };
 for (const n of ['routing', 'ipv6', 'ppp', 'radius', 'mpls', 'caps-man', 'certificate', 'port', 'special-login', 'dude', 'partitions', 'console', 'lcd']) node([n]).na = true;
-for (const n of ['ip ipsec', 'ip proxy', 'ip socks', 'ip upnp', 'ip cloud', 'ip smb', 'ip tftp', 'ip traffic-flow', 'ip firewall mangle', 'ip firewall raw', 'ip firewall layer7-protocol', 'ip accounting', 'ip kid-control', 'ip packing', 'ip ssh', 'interface eoip', 'interface gre', 'interface pppoe-client', 'interface pppoe-server', 'interface l2tp-client', 'interface pptp-client', 'interface ovpn-client', 'interface bonding', 'interface vrrp', 'interface ipip', 'queue tree', 'tool sniffer', 'tool torch', 'tool traffic-generator', 'tool romon', 'tool e-mail', 'tool graphing', 'tool sms', 'system certificate', 'system leds', 'system watchdog', 'system upgrade', 'system auto-upgrade', 'system console', 'system note']) node(n.split(' ')).na = true;
+for (const n of ['ip ipsec', 'ip socks', 'ip upnp', 'ip cloud', 'ip smb', 'ip tftp', 'ip traffic-flow', 'ip accounting', 'ip kid-control', 'ip packing', 'ip ssh', 'interface eoip', 'interface gre', 'interface pppoe-client', 'interface pppoe-server', 'interface l2tp-client', 'interface pptp-client', 'interface ovpn-client', 'interface bonding', 'interface vrrp', 'interface ipip', 'queue tree', 'tool sniffer', 'tool torch', 'tool traffic-generator', 'tool romon', 'tool e-mail', 'tool graphing', 'tool sms', 'system certificate', 'system leds', 'system watchdog', 'system upgrade', 'system auto-upgrade', 'system console', 'system note']) node(n.split(' ')).na = true;
 MT.cliTree = ROOT;
 
 /* ---------- tokenizer ---------- */
@@ -5188,7 +5502,7 @@ function expArgs(d, t, it, base, skip, forceReq) {
     if (f.t === 'ro' || (skip && skip.includes(f.k))) continue;
     const v = it[f.k];
     if (v == null || (v === '' && (base[f.k] == null || base[f.k] === ''))) continue;
-    const always = (forceReq && f.req) || (f.k === 'action' && (t.id === 'fw-filter' || t.id === 'fw-nat'));
+    const always = (forceReq && f.req) || (f.k === 'action' && /^(fw-|proxy-)/.test(t.id));
     if (base && same(v, base[f.k]) && !always) continue;
     out.push(f.k + '=' + q(expVal(d, f, v)));
   }
@@ -5196,7 +5510,7 @@ function expArgs(d, t, it, base, skip, forceReq) {
   if (it.disabled) out.push('disabled=yes');
   return out.sort();
 }
-const EXPORT_ORDER = ['bridge', 'ethernet', 'wireless', 'vlan', 'iflist', 'secprof', 'hotspot-profile', 'hotspot-user-profile', 'ip-pool', 'dhcp-server', 'hotspot', 'queue-type', 'queue-simple', 'user-group', 'bridge-port', 'discovery', 'iflist-member', 'wacl', 'ip-address', 'ip-arp', 'dhcp-client', 'dhcp-lease', 'dhcp-network', 'dhcp-relay', 'dns', 'dns-static', 'address-list', 'fw-filter', 'fw-nat', 'hotspot-ip-binding', 'hotspot-user', 'hotspot-wg', 'route', 'service', 'ip-settings', 'clock', 'identity', 'ntp', 'logging', 'scheduler', 'script', 'mac-server', 'mac-winbox', 'netwatch', 'snmp-community', 'snmp'];
+const EXPORT_ORDER = ['bridge', 'ethernet', 'wireless', 'vlan', 'iflist', 'secprof', 'hotspot-profile', 'hotspot-user-profile', 'ip-pool', 'dhcp-server', 'hotspot', 'queue-type', 'queue-simple', 'user-group', 'bridge-port', 'discovery', 'iflist-member', 'wacl', 'ip-address', 'ip-arp', 'dhcp-client', 'dhcp-lease', 'dhcp-network', 'dhcp-relay', 'dns', 'dns-static', 'address-list', 'l7', 'fw-filter', 'fw-mangle', 'fw-nat', 'fw-raw', 'hotspot-ip-binding', 'hotspot-user', 'hotspot-wg', 'proxy', 'proxy-access', 'proxy-cache', 'proxy-direct', 'route', 'service', 'ip-settings', 'clock', 'identity', 'ntp', 'logging-action', 'logging', 'scheduler', 'script', 'mac-server', 'mac-winbox', 'netwatch', 'snmp-community', 'snmp'];
 function exportSection(P, d, t) {
   const L = [];
   const R = d.ros;
@@ -5221,6 +5535,7 @@ function exportSection(P, d, t) {
   if (t.id === 'service') { for (const it of R.service) { const b = { telnet: 23, ftp: 21, www: 80, ssh: 22, 'www-ssl': 443, api: 8728, winbox: 8291, 'api-ssl': 8729 }; const args = []; if (+it.port !== b[it.name]) args.push('port=' + it.port); if (it.address) args.push('address=' + it.address); if (it.disabled !== (it.name === 'www-ssl')) args.push('disabled=' + (it.disabled ? 'yes' : 'no')); if (args.length) L.push('set ' + it.name + ' ' + args.join(' ')); } return L; }
   const rows = (t.st ? (R[t.st] || []) : []).filter(t.where || (() => true)).filter(it => !it.dynamic && !it.builtin);
   for (const it of rows) {
+    if (it.default && t.id === 'logging-action') { const args = expArgs(d, t, it, Object.assign({ name: it.name }, MT.LOGACT_DEF[it.name])).filter(a => !/^(name|type)=/.test(a)); if (args.length) L.push('set ' + it.name + ' ' + args.join(' ')); continue; }
     if (it.default) { if (t.id === 'logging') continue; const args = expArgs(d, t, it, defaultItem(t)).filter(a => !a.startsWith('name=')); if (args.length) L.push('set [ find default=yes ] ' + args.join(' ')); continue; }
     L.push('add ' + expArgs(d, t, it, fieldBase(d, t), null, true).join(' '));
   }
@@ -5229,7 +5544,7 @@ function exportSection(P, d, t) {
 function defaultItem(t) { const R0 = { interface: [] }; const tmp = { ros: null }; return ({ secprof: { name: 'default', mode: 'none', 'authentication-types': [], 'unicast-ciphers': ['aes-ccm'], 'group-ciphers': ['aes-ccm'], 'wpa-pre-shared-key': '', 'wpa2-pre-shared-key': '', 'supplicant-identity': 'MikroTik', 'group-key-update': '5m', 'management-protection': 'disabled', 'static-algo-0': 'none', 'static-key-0': '' }, 'hotspot-profile': { name: 'default', 'hotspot-address': '', 'dns-name': '', 'html-directory': 'hotspot', 'rate-limit': '', 'login-by': ['cookie', 'http-chap'], 'http-cookie-lifetime': '3d', 'smtp-server': '0.0.0.0', 'split-user-domain': false, 'use-radius': false }, 'hotspot-user-profile': { name: 'default', 'address-pool': 'none', 'shared-users': 1, 'rate-limit': '', 'idle-timeout': 'none', 'keepalive-timeout': '2m', 'status-autorefresh': '1m', 'add-mac-cookie': true, 'mac-cookie-timeout': '3d', 'open-status-page': 'always', 'transparent-proxy': false }, logging: { prefix: '' } })[t.id] || {}; }
 let BASE_CACHE = null;
 function baseDefaults(key) {
-  if (!BASE_CACHE) { const tmp = { ports: { ether2: { mac: '' }, wlan1: { mac: '' } }, order: [] }; BASE_CACHE = { dns: { servers: '', 'allow-remote-requests': false, 'max-udp-packet-size': 4096, 'query-server-timeout': '2s', 'query-total-timeout': '10s', 'max-concurrent-queries': 100, 'max-concurrent-tcp-sessions': 20, 'cache-size': 2048, 'cache-max-ttl': '1w' }, ipset: { 'ip-forward': true, 'send-redirects': true, 'accept-source-route': false, 'accept-redirects': false, 'secure-redirects': true, 'rp-filter': 'no', 'tcp-syncookies': false, 'allow-fast-path': true, 'arp-timeout': '30s', 'icmp-rate-limit': 10, 'max-neighbor-entries': 8192 }, clock: { 'time-zone-autodetect': true, 'time-zone-name': 'Asia/Makassar' }, ntp: { enabled: false, mode: 'unicast', 'primary-ntp': '0.0.0.0', 'secondary-ntp': '0.0.0.0', 'server-dns-names': '' }, discovery: { 'discover-interface-list': 'all', protocol: 'cdp,lldp,mndp' }, macsrv: { 'allowed-interface-list': 'all' }, macwinbox: { 'allowed-interface-list': 'all' }, bridgeset: { 'use-ip-firewall': false, 'use-ip-firewall-for-vlan': false, 'allow-fast-path': true } }; }
+  if (!BASE_CACHE) { const tmp = { ports: { ether2: { mac: '' }, wlan1: { mac: '' } }, order: [] }; BASE_CACHE = { dns: { servers: '', 'allow-remote-requests': false, 'max-udp-packet-size': 4096, 'query-server-timeout': '2s', 'query-total-timeout': '10s', 'max-concurrent-queries': 100, 'max-concurrent-tcp-sessions': 20, 'cache-size': 2048, 'cache-max-ttl': '1w' }, ipset: { 'ip-forward': true, 'send-redirects': true, 'accept-source-route': false, 'accept-redirects': false, 'secure-redirects': true, 'rp-filter': 'no', 'tcp-syncookies': false, 'allow-fast-path': true, 'arp-timeout': '30s', 'icmp-rate-limit': 10, 'max-neighbor-entries': 8192 }, clock: { 'time-zone-autodetect': true, 'time-zone-name': 'Asia/Makassar' }, proxy: MT.PROXY_DEF, ntp: { enabled: false, mode: 'unicast', 'primary-ntp': '0.0.0.0', 'secondary-ntp': '0.0.0.0', 'server-dns-names': '' }, discovery: { 'discover-interface-list': 'all', protocol: 'cdp,lldp,mndp' }, macsrv: { 'allowed-interface-list': 'all' }, macwinbox: { 'allowed-interface-list': 'all' }, bridgeset: { 'use-ip-firewall': false, 'use-ip-firewall-for-vlan': false, 'allow-fast-path': true } }; }
   return BASE_CACHE[key] || {};
 }
 MT.exportConfig = function (P, d, onlyIds) {
@@ -5559,7 +5874,7 @@ function session(P, dev, opt) {
     if (wi >= 0) rows = filterRows(t, rows, args.slice(wi + 1));
     const statusOnly = toks.find(x => x.startsWith('status'));
     sess.last[t.id] = rows;
-    if (t.id === 'log') { const L = rows.map(r => ' ' + U.logStamp(r.t) + ' ' + r.topics + ' ' + r.message); if (fileTok) saveFile(fileTok.slice(5) + '.txt', '.txt file', L.join('\n')); else L.forEach(x => o(x)); return; }
+    if (t.id === 'log') { const seen = new Set(rows.filter(z => z.buf === 'memory').map(z => z.t + z.message)); const L = rows.filter(z => z.buf === 'memory' || !seen.has(z.t + z.message)).map(r => ' ' + U.logStamp(r.t) + ' ' + r.topics + ' ' + r.message); if (fileTok) saveFile(fileTok.slice(5) + '.txt', '.txt file', L.join('\n')); else L.forEach(x => o(x)); return; }
     const L = printTable(P, dev, t, rows, opt);
     if (fileTok) { saveFile(fileTok.slice(5) + '.txt', '.txt file', L.join('\n')); return; }
     L.forEach(x => o(x));
@@ -5601,10 +5916,11 @@ function session(P, dev, opt) {
     if (p === 'ip hotspot' && cmd === 'setup') return wizStart('hotspot');
     if (p === 'interface wireless' && cmd === 'scan') return scan(pos);
     if (p === 'ip dns cache' && cmd === 'flush') { dev._dns = {}; return; }
+    if (p === 'ip proxy' && (cmd === 'clear-cache' || cmd === 'reset-html')) { if (cmd === 'clear-cache') dev._pcache = {}; return; }
     if (p === 'ip dns' && cmd === 'cache') { o('use /ip dns cache print'); return; }
     if (p === 'ip dhcp-server lease' && cmd === 'make-static') { for (const it of selectItems(T, pos, kv.numbers)) { MT.remember(dev, 'lease made static', sess.user); it.dynamic = false; } NL.broadcast(P); return; }
     if (p === 'ip dhcp-client' && (cmd === 'release' || cmd === 'renew')) { for (const it of selectItems(T, pos, kv.numbers)) { it.lease = null; it.status = 'searching...'; } MT.sync(P, dev); NL.broadcast(P); return; }
-    if (cmd === 'reset-counters' || cmd === 'reset-counters-all') { const items = cmd === 'reset-counters-all' ? (R()[T.st] || []) : selectItems(T, pos, kv.numbers); for (const it of items) { it.bytes = 0; it.packets = 0; } if (T.id === 'ethernet') dev._cnt = {}; NL.broadcast(P); return; }
+    if (cmd === 'reset-counters' || cmd === 'reset-counters-all') { const items = cmd === 'reset-counters-all' ? (R()[T.st] || []) : selectItems(T, pos, kv.numbers); for (const it of items) { it.bytes = 0; it.packets = 0; if ('hits' in it) it.hits = 0; } if (T.id === 'ethernet') dev._cnt = {}; NL.broadcast(P); return; }
     if (p === 'system script' && cmd === 'run') { const [it] = selectItems(T, pos, kv.numbers); it['run-count'] = (it['run-count'] || 0) + 1; it['last-started'] = Date.now(); const out = MT.cli.runScript(P, dev, it.source || ''); out.forEach(x => o(x)); NL.broadcast(P); return; }
     if (p === 'interface ethernet' && cmd === 'cable-test') { const [it] = selectItems(T, pos, kv.numbers); const up = NL.portUp(P, dev, it.key); kvPrint([['name', it.name], ['status', up ? 'link-ok' : 'no-link']].concat(up ? [] : [['cable-pairs', 'open:' + (3 + it.key.length % 5) + ',open:' + (3 + it.key.length % 5) + ',open:4,open:4']])); return; }
     if (p === 'ip hotspot' && cmd === 'reset-html') { o('hotspot html files reset'); return; }
@@ -5801,6 +6117,7 @@ const SITES = [
   ['deb.debian.org', '151.101.2.132', 'Repositori paket Debian'], ['repo.zabbix.com', '178.128.6.101', 'Repositori resmi Zabbix'], ['www.zabbix.com', '104.26.6.148', 'Zabbix'], ['zabbix.com', '104.26.6.148', 'Zabbix'], ['ftp.debian.org', '151.101.2.132', 'Repositori paket Debian'], ['security.debian.org', '151.101.66.132', 'Repositori keamanan Debian'], ['kartolo.sby.datautama.net.id', '103.30.144.10', 'Mirror repositori Debian (Indonesia)'],
   ['debian.org', '130.89.148.77', 'Proyek Debian'], ['www.debian.org', '130.89.148.77', 'Proyek Debian'],
   ['microsoft.com', '20.70.246.20', 'Situs Microsoft'], ['www.microsoft.com', '20.70.246.20', 'Situs Microsoft'], ['windowsupdate.microsoft.com', '20.70.246.21', 'Pembaruan Windows'],
+  ['linux.org', '104.26.14.72', 'Komunitas Linux'], ['www.linux.org', '104.26.14.72', 'Komunitas Linux'],
   ['mikrotik.com', '159.148.147.196', 'Situs MikroTik'], ['www.mikrotik.com', '159.148.147.196', 'Situs MikroTik'],
   ['speedtest.net', '151.101.66.219', 'Uji kecepatan'], ['www.speedtest.net', '151.101.66.219', 'Uji kecepatan'],
   ['dns.google', '8.8.8.8', 'Resolver DNS publik'], ['one.one.one.one', '1.1.1.1', 'Resolver DNS publik'],
@@ -5895,6 +6212,8 @@ INET.httpServe = function (P, S, hostId, pkt, host) {
   const custom = name && S.isp.sites.find(s => s.name.toLowerCase() === name || 'www.' + s.name.toLowerCase() === name);
   if (custom && custom.html) return { ok: true, html: custom.html, ip: ipStr };
   if (!name) { const k = SITES.find(s => s[1] === ipStr); name = k ? k[0] : PUBLIC_IPS[ipStr] ? null : null; }
+  const file = P._httpHost && String(P._httpHost).toLowerCase() === String(host || '').toLowerCase() ? fileOf(P._httpPath) : null;
+  if (file) return { ok: true, ip: ipStr, download: file, html: filePage(file, name || ipStr) };
   const k = name && SITES.find(s => s[0] === name);
   const what = k ? k[2] : name ? 'Situs web' : (PUBLIC_IPS[ipStr] || 'Host internet');
   const title = name || ipStr;
@@ -5905,9 +6224,26 @@ INET.httpServe = function (P, S, hostId, pkt, host) {
     '<table style="border-collapse:collapse;font-size:14px">' +
     '<tr><td style="padding:4px 16px 4px 0;color:#6b7785">Alamat server</td><td><b>' + esc(ipStr) + '</b></td></tr>' +
     '<tr><td style="padding:4px 16px 4px 0;color:#6b7785">IP Anda yang terlihat di internet</td><td><b>' + esc(n2ip(pkt.src)) + '</b>' + (isPrivate(pkt.src) ? '' : ' <span style="color:#16794a">(IP publik / hasil NAT)</span>') + '</td></tr>' +
-    '<tr><td style="padding:4px 16px 4px 0;color:#6b7785">ISP</td><td>' + esc(S.isp.name) + '</td></tr></table></div>';
+    '<tr><td style="padding:4px 16px 4px 0;color:#6b7785">ISP</td><td>' + esc(S.isp.name) + '</td></tr>' +
+    '<tr><td style="padding:4px 16px 4px 0;color:#6b7785">Berkas uji unduhan</td><td><a href="/lagu.mp3">lagu.mp3</a> · <a href="/film.mkv">film.mkv</a> · <a href="/modul.pdf">modul.pdf</a></td></tr></table></div>';
   return { ok: true, html, ip: ipStr };
 };
+/* files on the simulated Internet: any URL that ends in one of these extensions can be downloaded */
+const MIME = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', mp4: 'video/mp4', mkv: 'video/x-matroska', avi: 'video/x-msvideo', '3gp': 'video/3gpp', webm: 'video/webm', zip: 'application/zip', rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed', exe: 'application/x-msdownload', apk: 'application/vnd.android.package-archive', iso: 'application/x-iso9660-image', pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', torrent: 'application/x-bittorrent', jpg: 'image/jpeg', png: 'image/png' };
+INET.mime = e => MIME[String(e || '').toLowerCase()] || '';
+function fileOf(path) {
+  const m = /\/([^\/?#]+\.([a-z0-9]{2,7}))(?:[?#].*)?$/i.exec(String(path || '')); if (!m || !INET.mime(m[2])) return null;
+  let name = m[1]; try { name = decodeURIComponent(name); } catch (e) { }
+  const type = INET.mime(m[2]); const mb = /^video/.test(type) ? 180 + hash(name) % 900 : /^audio/.test(type) ? 3 + hash(name) % 7 : 1 + hash(name) % 40;
+  return { name, type, mb };
+}
+function filePage(f, site) {
+  const kind = /^audio/.test(f.type) ? 'Berkas musik' : /^video/.test(f.type) ? 'Berkas video' : 'Berkas';
+  return '<title>' + esc(f.name) + '</title><div style="font-family:system-ui,sans-serif;max-width:560px;margin:10px auto;color:#1f2933;border:1px solid #c9d3dd;border-radius:8px;padding:16px 18px">' +
+    '<div style="font-size:12px;color:#6b7785">' + kind + ' dari ' + esc(site) + '</div><h2 style="margin:4px 0 6px;word-break:break-all">' + esc(f.name) + '</h2>' +
+    '<p style="margin:0 0 6px"><b style="color:#16794a">Unduhan berhasil.</b> ' + f.mb + ' MB, ' + esc(f.type) + '</p>' +
+    '<p style="margin:0;color:#6b7785;font-size:13px">Simulasi NetLab: berkas ini bisa diakses, jadi belum ada aturan yang memblokirnya.</p></div>';
+}
 INET.planMbps = function (d, i) { const c = d.isp && d.isp.ports[i]; return c ? (+c.plan || 20) : 1000; };
 INET.portInfo = function (d, p) { const c = d.isp.ports[p]; const n = portNet(c); return { c, net: n2ip(n.net) + '/' + c.len, mask: n2ip(n.mask), range: n2ip(n.net + c.from) + ' - ' + n2ip(Math.min(n.net + c.to, n.bc - 1)), staticEx: n2ip(n.net + Math.min(250, c.to + 5 > 253 ? 2 : c.to + 5)) }; };
 INET.setPort = function (P, d, p, v) {
@@ -8828,7 +9164,7 @@ OS.debShell = function (P, d, opt) {
   }
   function httpTool0(cmd, a, w, text) {
     if (cmd === 'curl' && !o().pkgs.curl) { w('-bash: curl: command not found'); return { code: 127 }; }
-    const VAL = ['-O', '-o', '-H', '-X', '-d', '-u', '-A', '-e', '--header', '--data', '--resolve', '--user', '--output', '-w', '--write-out'];
+    const VAL = ['-x', '--proxy', '-O', '-o', '-H', '-X', '-d', '-u', '-A', '-e', '--header', '--data', '--resolve', '--user', '--output', '-w', '--write-out'];
     const url = a.find((x, i) => !x.startsWith('-') && !VAL.includes(a[i - 1]));
     if (!url) { w(cmd === 'curl' ? 'curl: try \'curl --help\' or \'curl --manual\' for more information' : 'wget: missing URL'); return { code: 1 }; }
     const U = NL.parseUrl(url); const hostN = U.host;
@@ -8838,7 +9174,9 @@ OS.debShell = function (P, d, opt) {
     try {
       const self = ip => ip === 'localhost' || /^127\./.test(ip) || ip === d.ports.eth0.ip;
       const local = () => OS.service(P, d, { proto: 'tcp', dport: U.port }) ? { ok: false, refused: true } : OS.httpServe(P, d, d.id, { dst: ip2n(d.ports.eth0.ip || '127.0.0.1'), src: ip2n('127.0.0.1') }, hostN);
-      if (self(hostN)) r = local();
+      const pxi = cmd === 'curl' ? a.findIndex(x => x === '-x' || x === '--proxy') : -1;
+      if (pxi >= 0) { const PX = NL.parseUrl(a[pxi + 1] || ''); r = NL.httpProxy(P, d.id, url, { host: PX.host, port: /:\d+\/?$/.test(a[pxi + 1] || '') ? PX.port : 1080 }); if (r && (r.kind === 'proxy' || r.kind === 'tunnel')) { w(r.kind === 'tunnel' ? 'curl: (56) CONNECT tunnel failed, response ' + (r.status || 403) : 'curl: (7) Failed to connect to ' + PX.host + ' port ' + PX.port + ' after 0 ms: Couldn\'t connect to server'); return { code: r.kind === 'tunnel' ? 56 : 7 }; } }
+      else if (self(hostN)) r = local();
       else if (ip2n(hostN) == null) { const rn = resolveName(hostN); if (!rn.ok) { w(cmd === 'curl' ? 'curl: (6) Could not resolve host: ' + hostN : 'Resolving ' + hostN + ' (' + hostN + ')... failed: Name or service not known.', cmd === 'curl' ? '' : 'wget: unable to resolve host address \'' + hostN + '\''); return { code: 6 }; } r = self(rn.ip) ? local() : NL.httpTo(P, d.id, rn.ip, hostN); }
       else r = NL.httpTo(P, d.id, hostN, hostN);
     } finally { P._httpHost = had.h; P._httpPath = had.p; P._httpPort = had.o; if (had.h == null) delete P._httpHost; if (had.p == null) delete P._httpPath; if (had.o == null) delete P._httpPort; }
@@ -8854,7 +9192,7 @@ OS.debShell = function (P, d, opt) {
     if (!r.ok) { w(cmd === 'curl' ? (r.refused ? 'curl: (7) Failed to connect to ' + hostN + ' port ' + U.port + ' after 0 ms: Couldn\'t connect to server' : 'curl: (28) Failed to connect to ' + hostN + ' port ' + U.port + ' after 130214 ms: Couldn\'t connect to server') : 'Connecting to ' + hostN + ':' + U.port + '... failed: ' + (r.refused ? 'Connection refused.' : 'Connection timed out.')); return { code: cmd === 'curl' ? (r.refused ? 7 : 28) : 4 }; }
     let html = r.text != null ? r.text : r.html || '';
     if (r.webmail) html = '<!DOCTYPE html>\n<html><head><title>Roundcube Webmail :: Welcome to Roundcube Webmail</title></head>\n<body>(halaman login Roundcube — buka lewat Web Browser di PC)</body></html>';
-    const st = r.status || 200; const stTxt = { 200: '200 OK', 403: '403 Forbidden', 404: '404 Not Found', 400: '400 Bad Request', 503: '503 Service Unavailable' }[st] || st + '';
+    const st = r.status || 200; const stTxt = { 200: '200 OK', 302: '302 Found', 504: '504 Gateway Timeout', 403: '403 Forbidden', 404: '404 Not Found', 400: '400 Bad Request', 503: '503 Service Unavailable' }[st] || st + '';
     if (cmd === 'wget' && !a.includes('-O-') && !(a.includes('-O') && a[a.indexOf('-O') + 1] === '-')) {
       const oi = a.indexOf('-O');
       const name = oi >= 0 && a[oi + 1] ? a[oi + 1] : (U.path.split('/').pop() || 'index.html');
@@ -13066,6 +13404,21 @@ const SAMPLES = [
     },
   },
   {
+    id: 'ukk4', title: 'UKK Paket 4: Keamanan Jaringan WAN', level: 'Lanjut', ready: false,
+    desc: 'Topologi soal praktik TKJ Paket 4: Internet, WiFi Router MikroTik, switch, laptop klien, dan smartphone. Router masih kosong. Kerjakan DHCP, firewall, logging ke disk, hotspot, dan Web Proxy sesuai soal.',
+    build() {
+      const b = B();
+      const isp = b.dev('internet', 520, 70, 'Internet'), mk = b.dev('mikrotik', 520, 250, 'WiFi-Router');
+      const sw = b.dev('switch', 300, 280, 'Switch'), lp = b.dev('laptop', 120, 360, 'Laptop-Client'), ph = b.dev('phone', 640, 380, 'Handphone');
+      b.link('straight', isp, 'Port1', mk, 'ether1'); b.link('straight', sw, 'FastEthernet0/1', mk, 'ether2'); b.link('straight', lp, 'FastEthernet0', sw, 'FastEthernet0/2');
+      NL.MT.reset(b.P, mk, { noDefaults: true, noBackup: true }); mk.ros.log = [];
+      for (const d of [lp, ph]) b.dhcp(d);
+      b.note(20, 470, 'Soal (ringkas)\n1. ether1: DHCP Client. DNS dari ISP, NTP = Yes\n2. LAN 192.168.100.1/25, DHCP 99 klien\n3. WLAN 192.168.200.1/24, SSID nama_peserta@ProxyUKK,\n   DHCP 99 klien, hotspot 3 akun: 512k, 256k, 128k\n4. Firewall: .2-.50 tidak bisa ping router;\n   .51-.100 tidak bisa ping klien wireless', 370);
+      b.note(420, 470, '5. Setiap akses ke router dicatat di log dan disk\n6. Web Proxy, Cache Administrator\n   nama_peserta@sekolah.sch.id\n7. Blokir https://www.linux.org, .mp3, .mkv\n8. Uji dari laptop dan handphone', 330);
+      return b.done();
+    },
+  },
+  {
     id: 'remote', title: 'Remote Akses Telnet & SSH', level: 'Menengah', ready: false,
     desc: 'Mengamankan router: password console, enable secret, akses Telnet lalu SSH dengan user lokal.',
     build() {
@@ -14712,8 +15065,26 @@ function browserApp(d) {
     setTimeout(() => loadPage(view, d, url, go), 450);
   };
   url.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  const el = h('div', { class: 'pane' }, h('div', { class: 'browser-bar' }, h('label', { for: d.id + '-url', class: 'muted', style: 'align-self:center', text: 'URL' }), url, h('button', { class: 'btn', onclick: go, text: 'Buka' })), view);
+  const pxBtn = h('button', { class: 'ghost', type: 'button', 'aria-expanded': 'false', onclick: () => { panel.hidden = !panel.hidden; pxBtn.setAttribute('aria-expanded', String(!panel.hidden)); } });
+  const lab = () => { pxBtn.textContent = 'Proxy: ' + (d.proxy && d.proxy.on ? d.proxy.host + ':' + d.proxy.port : 'mati'); };
+  const panel = proxyPanel(d, lab); panel.hidden = true; lab();
+  const el = h('div', { class: 'pane' }, h('div', { class: 'browser-bar' }, h('label', { for: d.id + '-url', class: 'muted', style: 'align-self:center', text: 'URL' }), url, h('button', { class: 'btn', onclick: go, text: 'Buka' }), pxBtn), panel, view);
   return { el, focus: () => url.focus() };
+}
+/* manual proxy settings of a PC, laptop or phone (Windows 11 and Ubuntu have their own Settings pages for it) */
+function proxyPanel(d, done) {
+  const uid = d.id + '-px-'; const p = d.proxy || {};
+  const on = h('input', { type: 'checkbox', id: uid + 'on', checked: !!p.on });
+  const host = h('input', { class: 'inp', id: uid + 'h', value: p.host || '', placeholder: '192.168.100.1', inputmode: 'decimal', autocapitalize: 'off', spellcheck: 'false' });
+  const port = h('input', { class: 'inp', id: uid + 'p', value: p.port || '8080', inputmode: 'numeric', style: 'max-width:110px' });
+  const msg = h('div', { class: 'muted', role: 'status', style: 'font-size:12.5px' });
+  const save = () => {
+    if (on.checked && !host.value.trim()) { msg.textContent = 'Isi alamat proxy (IP router).'; return; }
+    if (!/^\d+$/.test(port.value.trim()) || +port.value > 65535 || +port.value < 1) { msg.textContent = 'Port harus angka 1–65535.'; return; }
+    d.proxy = { on: on.checked, host: host.value.trim(), port: port.value.trim() }; changed(); msg.textContent = on.checked ? 'Tersimpan. Semua http dan https lewat proxy ini.' : 'Tersimpan. Proxy dimatikan.'; if (done) done();
+  };
+  return h('div', { class: 'box', style: 'margin:8px' }, h('div', { class: 'cap', text: 'Pengaturan proxy manual' }), h('div', { class: 'row' }, h('label', { class: 'toggle', for: uid + 'on' }, on, 'Gunakan server proxy')),
+    h('div', { class: 'fgrid' }, h('label', { for: uid + 'h', text: 'Alamat proxy' }), host, h('label', { for: uid + 'p', text: 'Port' }), port), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: save, text: 'Simpan proxy' }), msg));
 }
 /* fetch url.value from device d and render it into view (shared by the PC browser, Edge and Firefox).
    opts.style: 'edge' | 'firefox' for realistic error pages; returns the http result */
@@ -14755,6 +15126,18 @@ function errPage(view, r, d, url, retry, style) {
   const host = NL.parseUrl(url.value).host || url.value;
   const net = NL.COS && NL.COS.owns(d) ? NL.COS.connectivity(P, d) : 'x';
   const offline = net === 'none' || net === 'noip' || r.kind === 'nodns';
+  if (r.kind === 'proxy' || r.kind === 'tunnel') {
+    const tun = r.kind === 'tunnel'; const nl = 'NetLab: ' + r.msg;
+    if (style === 'edge') view.append(h('div', { class: 'xb-err edge' }, h('div', { class: 'ic', 'aria-hidden': 'true', text: '☹' }), h('h2', { text: tun ? 'Hmmm… can\'t reach this page' : 'Can\'t connect to the proxy server' }), h('p', { text: tun ? 'The webpage at https://' + host + '/ might be temporarily down or it may have moved permanently to a new web address.' : 'There is something wrong with the proxy server, or the address is incorrect.' }), h('p', { class: 'code', text: tun ? 'ERR_TUNNEL_CONNECTION_FAILED' : 'ERR_PROXY_CONNECTION_FAILED' }), h('button', { type: 'button', class: 'xb-btn', onclick: retry, text: 'Refresh' }), h('p', { class: 'nl', text: nl })));
+    else if (style === 'firefox') view.append(h('div', { class: 'xb-err ff' }, h('h2', { text: 'The proxy server is refusing connections' }), h('p', { text: tun ? 'Firefox can\'t establish a connection to the server at ' + host + '.' : 'Firefox is configured to use a proxy server that is refusing connections.' }), h('ul', null, h('li', { text: 'Check the proxy settings to make sure that they are correct.' }), h('li', { text: 'Contact your network administrator to make sure the proxy server is working.' })), h('button', { type: 'button', class: 'xb-btn', onclick: retry, text: 'Try Again' }), h('p', { class: 'nl', text: nl })));
+    else view.append(h('p', { style: 'color:#b00;font-weight:600', text: tun ? 'Akses ditolak oleh web proxy (ERR_TUNNEL_CONNECTION_FAILED)' : 'Tidak bisa terhubung ke server proxy (ERR_PROXY_CONNECTION_FAILED)' }), h('p', { style: 'color:#333', text: r.msg }));
+    return;
+  }
+  if (r.kind === 'sslproto' && r.viaProxy) {
+    const cd = style === 'firefox' ? 'SSL_ERROR_RX_RECORD_TOO_LONG' : 'ERR_SSL_PROTOCOL_ERROR';
+    view.append(h('div', { class: style ? 'xb-err ' + (style === 'edge' ? 'edge' : 'ff') : null }, h('h2', { style: 'color:#333', text: style === 'firefox' ? 'Secure Connection Failed' : 'This site can\'t provide a secure connection' }), h('p', { style: 'color:#333', text: host + ' sent an invalid response.' }), h('p', { style: 'color:#666', text: cd }), h('p', { class: 'nl', style: 'color:#555', text: 'NetLab: ' + r.msg })));
+    return;
+  }
   if (style === 'edge') {
     if (r.kind === 'sslproto') { view.append(h('div', { class: 'xb-err edge' }, h('div', { class: 'ic', 'aria-hidden': 'true', text: '☹' }), h('h2', { text: 'This site can\'t provide a secure connection' }), h('p', { text: host + ' sent an invalid response.' }), h('p', { class: 'mut', text: '(NetLab: port 443 terbuka tetapi belum ada VirtualHost *:443 dengan SSLEngine on — aktifkan situs default-ssl atau buat sendiri.)' }), h('p', { class: 'mut', text: 'ERR_SSL_PROTOCOL_ERROR' }), h('button', { type: 'button', class: 'xb-btn', onclick: retry, text: 'Refresh' }))); return; }
     const code = offline ? 'ERR_INTERNET_DISCONNECTED' : r.kind === 'nx' ? 'DNS_PROBE_FINISHED_NXDOMAIN' : r.kind === 'dnsto' ? 'ERR_NAME_NOT_RESOLVED' : r.kind === 'refused' ? 'ERR_CONNECTION_REFUSED' : 'ERR_CONNECTION_TIMED_OUT';
@@ -14780,6 +15163,7 @@ function loadPage(view, d, url, retry, opts) {
   opts = opts || {};
   const r = fetchPage(d, url.value);
   view.textContent = '';
+  if (r && r.finalUrl) url.value = r.finalUrl;
   const U0 = NL.parseUrl(url.value);
   if (U0.scheme === 'https' && r && r.tls && NL.TLS && (opts.style === 'edge' || opts.style === 'firefox')) {
     const v = NL.TLS.verify(r.tls.cert, U0.host, r.tls.trusted);
@@ -14793,6 +15177,15 @@ function loadPage(view, d, url, retry, opts) {
   if (!r.ok) { errPage(view, r, d, url, retry, opts.style); return r; }
   const tmp = document.createElement('div'); tmp.innerHTML = r.html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '');
   const t = tmp.querySelector('title'); r.title = t ? t.textContent.trim() : '';
+  /* links inside the page open in this simulated browser, never in the real one */
+  tmp.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    const hr = a.getAttribute('href') || ''; if (hr[0] === '#') return;
+    e.preventDefault(); if (/^(mailto|tel|javascript|data):/i.test(hr)) return;
+    let to; try { to = new URL(hr, /^\w+:\/\//.test(url.value) ? url.value : 'http://' + url.value).href; } catch (x) { return; }
+    if (!/^(https?|ftp):/i.test(to)) return;
+    if (opts.nav) opts.nav(to); else { url.value = to; retry(); }
+  });
   view.append(tmp);
   return r;
 }
@@ -15053,8 +15446,11 @@ function helpDialog() {
     h('ul', null,
       h('li', { html: 'Tambahkan <b>MikroTik</b> dari panel perangkat. Port: <b>ether1</b> (biasanya ke ISP), <b>ether2–ether5</b> (LAN), dan <b>wlan1</b> (Wi-Fi 2.4 GHz). Router baru membawa konfigurasi default seperti aslinya (192.168.88.1, DHCP, NAT).' }),
       h('li', { html: 'Ketuk perangkat MikroTik untuk membuka <b>Winbox</b>, lalu <b>Connect</b> (login admin, sandi kosong). Dari PC/laptop, aplikasi <b>Winbox</b> di Desktop bisa connect lewat MAC (tab Neighbors) atau lewat IP.' }),
-      h('li', { html: 'Yang disimulasikan: Quick Set, Interfaces, VLAN, Bridge, Wireless (AP/station, security profile, access list), IP Address, DHCP Client/Server/Relay, DNS, Firewall filter & NAT, Hotspot dengan halaman login, Routes, Simple Queue, SNMP, Users, Backup/Restore, Log, Safe Mode, Undo, dan <b>New Terminal</b> (CLI RouterOS: <span class="kbd">/ip address print</span>, <span class="kbd">/ip dhcp-server setup</span>, <span class="kbd">/export</span>).' }),
+      h('li', { html: 'Yang disimulasikan: Quick Set, Interfaces, VLAN, Bridge, Wireless (AP/station, security profile, access list), IP Address, DHCP Client/Server/Relay, DNS, Firewall filter, NAT, Mangle, Raw & Layer7, Web Proxy, Hotspot dengan halaman login, Routes, Simple Queue, SNMP, Users, Backup/Restore, Log, Safe Mode, Undo, dan <b>New Terminal</b> (CLI RouterOS: <span class="kbd">/ip address print</span>, <span class="kbd">/ip dhcp-server setup</span>, <span class="kbd">/export</span>).' }),
       h('li', { html: 'Aplikasi <b>Speed Test</b> di Desktop menunjukkan efek Simple Queue dan rate-limit hotspot. Menu Winbox yang belum disimulasikan tetap tampil dengan keterangan.' }),
+      h('li', { html: '<b>Web Proxy</b> (IP → Web Proxy): centang Enabled, isi <b>Cache Administrator</b>, lalu tombol <b>Access</b> untuk rule deny, misalnya Dst. Host <span class="kbd">www.linux.org</span>, Path <span class="kbd">*.mp3</span> dan <span class="kbd">*.mkv</span>. Supaya klien lewat proxy tanpa diatur satu per satu, tambahkan NAT: chain dstnat, protocol tcp, dst-port 80, action <b>redirect</b>, to-ports 8080. Situs yang ditolak menampilkan halaman <i>ERROR: Forbidden</i>.' }),
+      h('li', { html: '<b>Situs https</b> tidak bisa diperiksa proxy transparan, sama seperti router asli. Blokir dengan Firewall → Filter Rules: chain forward, protocol tcp, dst-port 443, tab Advanced <b>TLS Host</b> <span class="kbd">*.linux.org</span>, action drop. Cara lain: atur proxy manual di klien (tombol <b>Proxy</b> di Web Browser; Settings → Network → Proxy di Windows 11 dan Ubuntu).' }),
+      h('li', { html: 'Untuk uji unduhan, buka situs apa saja dengan nama berkas di belakangnya, misalnya <span class="kbd">http://www.contoh.com/lagu.mp3</span>. Tersedia juga tab <b>Mangle</b>, <b>Raw</b>, dan <b>Layer7 Protocols</b>. Log dengan action <b>disk</b> tersimpan di <b>Files</b> sebagai <span class="kbd">log.0.txt</span> (pilih lalu View). Latihan lengkapnya ada di Contoh Lab <b>UKK Paket 4</b>.' }),
       h('li', { html: '<b>Winbox di HP</b>: menu dibuka dengan tombol <b>☰ Menu</b> (submenu seperti IP dibuka dengan ketukan). Jendela seperti Address List terbuka penuh; ketuk tombol <b>□</b> di judulnya untuk menjadikannya jendela biasa yang bisa digeser dari judulnya dan diubah ukurannya dengan menarik sudut kanan bawah atau tepinya. Jendela yang terbuka tampil sebagai tombol di bagian bawah untuk berpindah. Lebar menu bisa diubah dengan menggeser tepi kanan menu (klik dua kali untuk kembali ke lebar awal).' }),
       h('li', { html: 'Semua jendela perangkat bisa diubah ukurannya dengan menarik tepi atau sudut kanan bawah (dengan mouse maupun jari di tablet) dan diperbesar memenuhi layar dengan tombol <b>□</b> atau klik dua kali judulnya. Di HP jendela perangkat selalu memenuhi layar.' })),
     h('h3', { text: 'Internet (ISP) & Server OS' }),
@@ -15235,9 +15631,6 @@ const NA = {
   'Routing': 'Protokol routing dinamis (OSPF, RIP, BGP) dan filter routing. Untuk latihan RIP/OSPF gunakan router Cisco di NetLab.',
   'RADIUS': 'Klien RADIUS untuk autentikasi terpusat (hotspot, PPP, login).',
   'Dot1X': 'Autentikasi port 802.1X untuk client dan server.',
-  'Mangle': 'Menandai paket/koneksi/routing (packet-mark, connection-mark, routing-mark) untuk QoS dan policy routing.',
-  'Raw': 'Firewall raw: aturan sebelum connection tracking (prerouting/output).',
-  'Layer7 Protocols': 'Pencocokan pola isi paket (regex) untuk firewall.',
   'Queue Tree': 'Antrian hirarki berbasis packet-mark (biasanya dipadukan dengan Mangle).',
   'default': 'Fitur ini ada di RouterOS asli, tetapi belum disimulasikan di NetLab.',
 };
@@ -15482,7 +15875,7 @@ function Winbox(opt) {
     ['PPP', 'ppp', na('PPP')],
     ['Switch', 'sw', na('Switch')],
     ['Mesh', 'mesh', na('Mesh')],
-    ['IP', 'ip', [['ARP', () => tabs('arp')], ['Accounting', na('Accounting')], ['Addresses', () => tabs('addresses')], ['Cloud', na('Cloud')], ['DHCP Client', () => tabs('dhcpc')], ['DHCP Relay', () => tabs('relay')], ['DHCP Server', () => tabs('dhcp')], ['DNS', () => settings('dns', [['Static', () => tabs('dnsstatic')], ['Cache', () => tabs('dnscache')]])], ['Firewall', () => tabs('firewall')], ['Hotspot', () => tabs('hotspot')], ['IPsec', na('IPsec')], ['Kid Control', na('Kid Control')], ['Neighbors', () => tabs('neighbors')], ['Packing', na('Packing')], ['Pool', () => tabs('pool')], ['Routes', () => tabs('routes')], ['SMB', na('SMB')], ['SNMP', () => settings('snmp', [['Communities', () => tabs('snmpcomm')]])], ['Services', () => tabs('services')], ['Settings', () => settings('ip-settings')], ['Socks', na('Socks')], ['TFTP', na('TFTP')], ['Traffic Flow', na('Traffic Flow')], ['UPnP', na('UPnP')], ['Web Proxy', na('Web Proxy')]]],
+    ['IP', 'ip', [['ARP', () => tabs('arp')], ['Accounting', na('Accounting')], ['Addresses', () => tabs('addresses')], ['Cloud', na('Cloud')], ['DHCP Client', () => tabs('dhcpc')], ['DHCP Relay', () => tabs('relay')], ['DHCP Server', () => tabs('dhcp')], ['DNS', () => settings('dns', [['Static', () => tabs('dnsstatic')], ['Cache', () => tabs('dnscache')]])], ['Firewall', () => tabs('firewall')], ['Hotspot', () => tabs('hotspot')], ['IPsec', na('IPsec')], ['Kid Control', na('Kid Control')], ['Neighbors', () => tabs('neighbors')], ['Packing', na('Packing')], ['Pool', () => tabs('pool')], ['Routes', () => tabs('routes')], ['SMB', na('SMB')], ['SNMP', () => settings('snmp', [['Communities', () => tabs('snmpcomm')]])], ['Services', () => tabs('services')], ['Settings', () => settings('ip-settings')], ['Socks', na('Socks')], ['TFTP', na('TFTP')], ['Traffic Flow', na('Traffic Flow')], ['UPnP', na('UPnP')], ['Web Proxy', () => settings('proxy', [['Clear Cache', () => { D()._pcache = {}; lib().toast('Cache web proxy dikosongkan.'); }], ['Reset HTML', () => lib().toast('webproxy/error.html dikembalikan ke bawaan.')], ['Access', () => tabs('pxaccess')], ['Cache', () => tabs('pxcache')], ['Direct', () => tabs('pxdirect')], ['Connections', () => tabs('pxconn')], ['Cache Contents', () => tabs('pxcont')]])]]],
     ['IPv6', 'ip6', ['Addresses', 'DHCP Client', 'DHCP Relay', 'DHCP Server', 'Firewall', 'ND', 'Neighbors', 'Pool', 'Routes', 'Settings'].map(x => [x, na('IPv6')])],
     ['MPLS', 'mpls', ['LDP Interface', 'LDP Neighbor', 'MPLS Interface', 'Forwarding Table', 'Traffic Eng Interface', 'VPLS'].map(x => [x, na('MPLS')])],
     ['Routing', 'rt', ['BFD', 'BGP', 'Filters', 'MME', 'OSPF', 'Prefix Lists', 'RIP'].map(x => [x, na('Routing')])],
@@ -15594,7 +15987,12 @@ function Winbox(opt) {
     dnsstatic: { title: 'DNS Static', tabs: [['Static', 'dns-static']] },
     snmpcomm: { title: 'SNMP Communities', tabs: [['Communities', 'snmp-community']] },
     dnscache: { title: 'DNS Cache', tabs: [['Cache', 'dns-cache']], extra: { 'dns-cache': [['Flush Cache', () => { D()._dns = {}; }]] } },
-    firewall: { title: 'Firewall', w: 860, h: 400, tabs: [['Filter Rules', 'fw-filter'], ['NAT', 'fw-nat'], ['Mangle'], ['Raw'], ['Service Ports', 'service-port'], ['Connections', 'fw-conn'], ['Address Lists', 'address-list'], ['Layer7 Protocols']], extra: { 'fw-filter': [['Reset Counters', resetCounters], ['Reset All Counters', resetAll('fw-filter')]], 'fw-nat': [['Reset Counters', resetCounters], ['Reset All Counters', resetAll('fw-nat')]], 'fw-conn': [['Tracking', na('Connection Tracking')]] } },
+    firewall: { title: 'Firewall', w: 860, h: 400, tabs: [['Filter Rules', 'fw-filter'], ['NAT', 'fw-nat'], ['Mangle', 'fw-mangle'], ['Raw', 'fw-raw'], ['Service Ports', 'service-port'], ['Connections', 'fw-conn'], ['Address Lists', 'address-list'], ['Layer7 Protocols', 'l7']], extra: { 'fw-mangle': [['Reset Counters', resetCounters], ['Reset All Counters', resetAll('fw-mangle')]], 'fw-raw': [['Reset Counters', resetCounters], ['Reset All Counters', resetAll('fw-raw')]], 'fw-filter': [['Reset Counters', resetCounters], ['Reset All Counters', resetAll('fw-filter')]], 'fw-nat': [['Reset Counters', resetCounters], ['Reset All Counters', resetAll('fw-nat')]], 'fw-conn': [['Tracking', na('Connection Tracking')]] } },
+    pxaccess: { title: 'Web Proxy Access', w: 720, tabs: [['Access', 'proxy-access']], extra: { 'proxy-access': [['Reset Counters', resetCounters], ['Reset All Counters', resetAll('proxy-access')]] } },
+    pxcache: { title: 'Web Proxy Cache', w: 680, tabs: [['Cache', 'proxy-cache']] },
+    pxdirect: { title: 'Web Proxy Direct', w: 680, tabs: [['Direct', 'proxy-direct']] },
+    pxconn: { title: 'Web Proxy Connections', w: 640, tabs: [['Connections', 'proxy-conn']] },
+    pxcont: { title: 'Web Proxy Cache Contents', w: 620, tabs: [['Cache Contents', 'proxy-contents']] },
     hotspot: { title: 'Hotspot', w: 800, tabs: [['Servers', 'hotspot'], ['Server Profiles', 'hotspot-profile'], ['Users', 'hotspot-user'], ['User Profiles', 'hotspot-user-profile'], ['Active', 'hotspot-active'], ['Hosts', 'hotspot-host'], ['IP Bindings', 'hotspot-ip-binding'], ['Service Ports'], ['Walled Garden', 'hotspot-wg'], ['Walled Garden IP List'], ['Cookies']], extra: { hotspot: [['Hotspot Setup', () => wizard('hotspot')], ['Reset HTML', () => lib().toast('File HTML hotspot dikembalikan ke bawaan.')]], 'hotspot-user': [['Reset Counters', sel => sel.forEach(it => { it.uptimeAcc = 0; })]] } },
     neighbors: { title: 'Neighbor List', w: 760, tabs: [['Neighbors', 'ip-neighbor']], extra: { 'ip-neighbor': [['Discovery Settings', () => settings('discovery')]] } },
     pool: { title: 'IP Pool', tabs: [['Pools', 'ip-pool'], ['Used Addresses', 'pool-used']] },
@@ -15606,13 +16004,13 @@ function Winbox(opt) {
     users: { title: 'User List', tabs: [['Users', 'user'], ['Groups', 'user-group'], ['SSH Keys'], ['SSH Private Keys'], ['Active Users', 'user-active']], extra: { user: [['AAA', na('AAA')]] } },
     scripts: { title: 'Script List', tabs: [['Scripts', 'script'], ['Environment'], ['Jobs']], extra: { script: [['Run Script', sel => sel.forEach(runScript)]] } },
     scheduler: { title: 'Scheduler', tabs: [['Scheduler', 'scheduler']] },
-    logging: { title: 'Logging', tabs: [['Rules', 'logging'], ['Actions']] },
+    logging: { title: 'Logging', tabs: [['Rules', 'logging'], ['Actions', 'logging-action']] },
     packages: { title: 'Package List', tabs: [['Packages', 'package']], extra: { package: [['Check For Updates', () => msgBox('Check For Updates', 'Channel: long-term\nInstalled Version: ' + MT.VERSION + '\nLatest Version: ' + MT.VERSION + '\n\nSystem is already up to date (simulasi: tidak ada akses ke server pembaruan).')], ['Downgrade', na('Downgrade')], ['Uninstall', na('Uninstall')]] } },
     history: { title: 'History', w: 560, tabs: [['History', 'history']], extra: { history: [['Undo', () => { MT.undo(Pj(), D()); NL.broadcast(Pj()); }], ['Redo', () => { MT.redo(Pj(), D()); NL.broadcast(Pj()); }]] } },
     netwatch: { title: 'Netwatch', w: 560, tabs: [['Netwatch', 'netwatch']] },
   };
-  function resetCounters(sel) { sel.forEach(it => { it.bytes = 0; it.packets = 0; }); }
-  function resetAll(st2) { return () => { (D().ros[st2] || []).forEach(it => { it.bytes = 0; it.packets = 0; }); }; }
+  function resetCounters(sel) { sel.forEach(it => { it.bytes = 0; it.packets = 0; if ('hits' in it) it.hits = 0; }); }
+  function resetAll(st2) { return () => { (D().ros[st2] || []).forEach(it => { it.bytes = 0; it.packets = 0; if ('hits' in it) it.hits = 0; }); }; }
   function tabs(id, pick) {
     const def = TABS[id];
     const W = cw('tabs:' + id, def.title, (body, W) => {
@@ -15821,8 +16219,8 @@ function Winbox(opt) {
     return W;
   }
   function stripId(it) { const o = JSON.parse(JSON.stringify(it)); delete o['.id']; delete o.key; delete o['default-name']; delete o.default; delete o.dynamic; delete o.builtin; if (o.name) o.name = o.name + '-copy'; return o; }
-  function dlgWidth(t) { return ['fw-filter', 'fw-nat', 'wireless'].includes(t.id) ? 600 : 520; }
-  function dlgHeight(t) { return ['fw-filter', 'fw-nat', 'wireless', 'script', 'scheduler'].includes(t.id) ? 460 : Math.min(470, 150 + t.fields.filter(f => !f.tab).length * 30); }
+  function dlgWidth(t) { return ['fw-filter', 'fw-nat', 'fw-mangle', 'fw-raw', 'wireless'].includes(t.id) ? 600 : 520; }
+  function dlgHeight(t) { return ['fw-filter', 'fw-nat', 'fw-mangle', 'fw-raw', 'wireless', 'script', 'scheduler'].includes(t.id) ? 460 : Math.min(470, 150 + t.fields.filter(f => !f.tab).length * 30); }
 
   /* builds the field form + right-hand buttons; o = {t, fields, obj, ro, buttons, status, live} */
   function buildDialog(body, W, o) {
@@ -21178,7 +21576,7 @@ A.settings = { title: 'Settings', icon: 'settings', w: 900, h: 580, cls: 'w11-se
     if (COS.hasWifi(d)) list.append(row('wifi4', 'Wi-Fi', 'Connect, manage known networks, metered network', tog(w.wifi.on && !w.wifi.airplane, v => { w.wifi.on = v; if (v) w.wifi.airplane = false; else { w.wifi.cur = null; d.os.wnet = null; } COS.compile(Pj(), d); if (v) COS.netUp(Pj(), d); commit(); D.changed(); draw(); }, 'Wi-Fi'), () => go('wifi')));
     list.append(row('eth', 'Ethernet', 'Authentication, IP and DNS settings, metered network', null, () => go('ethernet')), row('shield', 'VPN', 'Add, connect, manage', null, () => go('na')));
     if (COS.hasWifi(d)) list.append(row('plane', 'Airplane mode', 'Stop wireless communication', tog(!!w.wifi.airplane, v => { w.wifi.airplane = v; if (v) { w.wifi.cur = null; d.os.wnet = null; } else w.wifi.on = true; COS.compile(Pj(), d); if (!v) COS.netUp(Pj(), d); commit(); D.changed(); draw(); }, 'Airplane mode')));
-    list.append(row('globe', 'Proxy', 'Proxy server for Wi-Fi and Ethernet connections', null, () => go('na')), row('settings', 'Advanced network settings', 'View all network adapters, network reset', null, () => go('adv')));
+    list.append(row('globe', 'Proxy', 'Proxy server for Wi-Fi and Ethernet connections', null, () => go('proxy')), row('settings', 'Advanced network settings', 'View all network adapters, network reset', null, () => go('adv')));
     main.append(list);
   };
   function propsCard(a, w) {
@@ -21189,6 +21587,25 @@ A.settings = { title: 'Settings', icon: 'settings', w: 900, h: 580, cls: 'w11-se
     const ip = a.p.ip; const net = a.net || {};
     const props = kv([['Link speed (Receive/Transmit):', a.id === 'wifi' ? '433/433 (Mbps)' : '1000/1000 (Mbps)'], ['Link-local IPv6 address:', 'fe80::' + a.p.mac.slice(0, 4) + ':' + a.p.mac.slice(5, 9) + '%' + (a.id === 'wifi' ? 14 : 12)], ['IPv4 address:', ip || (net.apipa ? net.apipa : '—')], ['IPv4 DNS servers:', dns.join('\n') || '—'], ['Primary DNS suffix:', w.domain || '—'], ['Manufacturer:', /Intel/.test(a.desc) ? 'Intel Corporation' : 'Realtek'], ['Description:', a.desc], ['Driver version:', a.id === 'wifi' ? '23.60.0.10' : '12.19.2.65'], ['Physical address (MAC):', macDash(a.p.mac)]]);
     return [card(ipRow, dnsRow), card(props, h('div', { style: 'display:flex;justify-content:flex-end' }, btn('Copy', () => L().toast('Disalin (simulasi)'))))];
+  }
+  PAGES.proxy = () => {
+    const p = d.proxy || {};
+    main.append(crumbs(['Network & internet', 'network'], ['Proxy']));
+    main.append(h('p', { class: 'muted', text: 'Use a proxy server for Ethernet or Wi-Fi connections. These settings don\'t apply to VPN connections.' }));
+    main.append(h('h3', { class: 'st-sub', text: 'Manual proxy setup' }), card(h('div', { class: 'st-row' }, h('span'), h('div', { class: 'tx' }, h('b', { text: 'Use a proxy server' }), h('small', { text: p.on ? 'On — ' + p.host + ':' + p.port : 'Off' })), btn(p.host ? 'Edit' : 'Set up', () => editProxy()))));
+  };
+  function editProxy() {
+    const p = d.proxy || {}; const id = uid('px');
+    const on = h('input', { type: 'checkbox', id: id + 'o', checked: !!p.on });
+    const ho = inp(id + 'h', p.host || '', { autocapitalize: 'off', spellcheck: 'false' }), po = inp(id + 'p', p.port || '', { inputmode: 'numeric' }), ex = inp(id + 'e', p.except || '', { autocapitalize: 'off', spellcheck: 'false' });
+    const lo = h('input', { type: 'checkbox', id: id + 'l', checked: !!p.local }); const er = h('div', { role: 'alert', style: 'color:#c42b1c;min-height:1.2em' });
+    D.modal('Edit proxy server', h('div', { style: 'display:flex;flex-direction:column;gap:10px' }, h('label', { for: id + 'o', style: 'display:flex;gap:8px;align-items:center' }, on, 'Use a proxy server'),
+      h('div', { class: 'ip-f' }, h('label', { for: id + 'h', text: 'Proxy IP address' }), ho), h('div', { class: 'ip-f' }, h('label', { for: id + 'p', text: 'Port' }), po),
+      h('div', { class: 'ip-f' }, h('label', { for: id + 'e', text: 'Use the proxy server except for addresses that start with the following entries. Use semicolons (;) to separate entries.' }), ex),
+      h('label', { for: id + 'l', style: 'display:flex;gap:8px;align-items:center' }, lo, 'Don\'t use the proxy server for local (intranet) addresses'), er), [['Save', () => {
+        if (on.checked && (!ho.value.trim() || !/^\d+$/.test(po.value.trim()) || +po.value < 1 || +po.value > 65535)) { er.textContent = 'Enter a valid proxy address and port.'; return false; }
+        d.proxy = { on: on.checked, host: ho.value.trim(), port: po.value.trim(), except: ex.value.trim(), local: lo.checked }; L().changed(); draw();
+      }, { pri: true }], ['Cancel']], { width: 420 });
   }
   PAGES.ethernet = w => {
     const a = adapters(D)[0];
@@ -23270,7 +23687,7 @@ A.settings = { title: 'Settings', icon: 'gear', w: 900, h: 580, cls: 'ug-set', m
     const st = !ns.li.eth.up ? 'Cable unplugged' : !nm.eth.on ? 'Off' : d.ports.eth0.ip ? 'Connected - 1000 Mb/s' : 'Connecting';
     main.append(sec('Wired', h('div', { class: 'gs-row' }, h('div', { class: 'tx' }, h('span', { text: st })), gswitch(nm.eth.on && ns.li.eth.up, on => { nm.eth.on = on; COS.ubuNetUp(P(), d); commit(); G.changed(); draw(); }, 'Wired'), gear(() => wiredDlg('eth')))));
     main.append(sec('VPN', row('Not set up', null, h('span', { class: 'muted', text: '+' }), () => G.notSim('VPN'))));
-    main.append(sec(null, row('Network Proxy', 'Off', null, () => G.notSim('Network Proxy'))));
+    main.append(sec(null, row('Network Proxy', d.proxy && d.proxy.on ? 'Manual' : 'Off', null, () => proxyDlg())));
   };
   PAGES.wifi = () => {
     const O = G.o(); const nm = O.nm; const ns = netState(P(), d);
@@ -23329,6 +23746,14 @@ A.settings = { title: 'Settings', icon: 'gear', w: 900, h: 580, cls: 'ug-set', m
     const btns = [['Cancel'], ['Apply', () => { const r = v4.read(); if (r.err) { er.textContent = 'Invalid ' + r.err + '.'; show('IPv4'); return false; } apply(r); }, { pri: true }]];
     if (extra) btns.unshift(extra);
     G.modal(title, h('div', { class: 'gs-conn' }, bar, body, er), btns, { wide: true });
+  }
+  function proxyDlg() {
+    const p = d.proxy || {}; const id = uid('px');
+    const on = h('input', { type: 'checkbox', id: id + 'o', checked: !!p.on }); const ho = ginp(id + 'h', p.host || ''), po = ginp(id + 'p', p.port || '8080'), ex = ginp(id + 'e', p.except == null ? 'localhost, 127.0.0.0/8, ::1' : p.except);
+    G.modal('Network Proxy', h('div', { class: 'pk' }, h('label', { for: id + 'o', style: 'display:flex;gap:8px;align-items:center' }, on, 'Manual'), h('label', { for: id + 'h', text: 'HTTP / HTTPS Proxy' }), ho, h('label', { for: id + 'p', text: 'Port' }), po, h('label', { for: id + 'e', text: 'Ignored Hosts' }), ex), [['Cancel'], ['Apply', () => {
+      if (on.checked && (!ho.value.trim() || !/^\d+$/.test(po.value.trim()) || +po.value < 1 || +po.value > 65535)) { L().toast('Isi alamat proxy dan port yang benar.'); return false; }
+      d.proxy = { on: on.checked, host: ho.value.trim(), port: po.value.trim(), except: ex.value.trim() }; L().changed(); draw();
+    }, { pri: true }]]);
   }
   function wiredDlg() {
     const O = G.o(); const c = O.nm.eth;

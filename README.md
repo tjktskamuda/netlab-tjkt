@@ -20,6 +20,11 @@ Alur kerjanya mirip Packet Tracer: susun topologi, sambung kabel, konfigurasi ro
   - Hotspot lengkap dengan Hotspot Setup, user/profil, rate-limit, dan halaman login di Web Browser PC
   - Simple Queue (efeknya terlihat di aplikasi Speed Test), Users, Backup/Restore, Reset Configuration, Log, Safe Mode, Undo
   - Tools: Ping, Traceroute, IP Scan, Netwatch, Bandwidth Test, Telnet; New Terminal dengan CLI RouterOS
+  - Web Proxy (`/ip proxy`): Cache Administrator, Access (dst-host, path, method, redirect-to), Cache, Direct, Connections, Cache Contents; proxy transparan lewat NAT redirect atau hotspot Transparent Proxy, dan proxy manual di klien (http dan CONNECT https)
+  - Firewall: TLS Host, Content, Layer7 Protocols, Mangle (connection/packet/routing mark), Raw; packet mark dipakai Simple Queue
+  - SNTP Client tersinkron ke server NTP di internet simulasi; Logging Actions dengan action disk yang menulis `log.0.txt`/`log.1.txt` di Files
+  - Berkas uji unduhan di semua situs internet simulasi, misalnya `http://www.contoh.com/lagu.mp3`
+  - Contoh Lab "UKK Paket 4: Keamanan Jaringan WAN"
   - Aplikasi Winbox di Desktop PC: connect lewat MAC (Neighbors) atau IP
   - Menu lain ditampilkan sesuai Winbox asli dengan keterangan "belum disimulasikan"
   - Nyaman di HP: menu ☰ yang lebarnya bisa diubah, jendela penuh layar yang bisa dijadikan jendela biasa (geser dari judul, ubah ukuran dari sudut atau tepi dengan jari), daftar jendela terbuka di bagian bawah
@@ -86,7 +91,7 @@ Setelah dipasang, buka aplikasi sekali saat online supaya semua berkas tersimpan
 
 ## Memperbarui aplikasi
 
-Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v15`) agar HP siswa ikut memperbarui salinan offline-nya.
+Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v16`) agar HP siswa ikut memperbarui salinan offline-nya.
 
 ## Struktur berkas
 
