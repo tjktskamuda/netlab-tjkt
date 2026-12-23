@@ -23,10 +23,10 @@ async function ambil(sha, nama) {
   return r.arrayBuffer();
 }
 
-async function sinkron(env) {
+async function sinkron(env, paksa) {
   const kini = await env.BERKAS.get('kini', 'json');
   const sha = await shaTerbaru();
-  if (kini && kini.sha === sha) return kini;
+  if (kini && kini.sha === sha && !paksa) return kini;
 
   const isi = {}, teks = b => new TextDecoder().decode(b);
   for (const f of ['index.html', 'sw.js', 'manifest.webmanifest']) isi[f] = await ambil(sha, f);
@@ -37,7 +37,7 @@ async function sinkron(env) {
 
   // Simpan semua berkas dulu; penunjuk "kini" diganti paling akhir supaya versinya tidak tercampur.
   await Promise.all(Object.entries(isi).map(([f, b]) => env.BERKAS.put(`${sha}/${f}`, b)));
-  const baru = { sha, lama: kini ? kini.sha : null, berkas: Object.keys(isi), waktu: new Date().toISOString() };
+  const baru = { sha, lama: !kini ? null : kini.sha === sha ? kini.lama : kini.sha, berkas: Object.keys(isi), waktu: new Date().toISOString() };
   await env.BERKAS.put('kini', JSON.stringify(baru));
 
   // Sisakan versi sekarang dan satu versi sebelumnya.
@@ -51,6 +51,9 @@ async function sinkron(env) {
 export default {
   async fetch(req, env, ctx) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Metode tidak didukung', { status: 405, headers: { Allow: 'GET, HEAD' } });
+    // Selalu lewat https: tanpa itu mode offline mati dan proyek tersimpan di tempat terpisah.
+    const url = new URL(req.url);
+    if (url.protocol === 'http:' && url.hostname.endsWith('.workers.dev')) { url.protocol = 'https:'; return new Response(null, { status: 301, headers: { Location: url.href } }); }
     let kini = await env.BERKAS.get('kini', 'json');
     if (!kini) {
       try { kini = await sinkron(env); terakhir = Date.now(); }
@@ -60,17 +63,24 @@ export default {
       ctx.waitUntil(sinkron(env).catch(e => console.error(e)));
     }
 
-    const nama = new URL(req.url).pathname.slice(1) || 'index.html';
+    const nama = url.pathname.slice(1) || 'index.html';
     if (!kini.berkas.includes(nama)) return new Response('Tidak ditemukan', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     // ETag lemah + Last-Modified: berkas yang belum berubah cukup dijawab 304, tidak diunduh ulang.
     const etag = `W/"${kini.sha}"`, ubah = new Date(kini.waktu).toUTCString();
-    const h = { 'Content-Type': TIPE[nama.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=0, must-revalidate', ETag: etag, 'Last-Modified': ubah, 'X-Content-Type-Options': 'nosniff' };
+    const h = { 'Content-Type': TIPE[nama.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=0, must-revalidate', ETag: etag, 'Last-Modified': ubah, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Strict-Transport-Security': 'max-age=31536000' };
     const inm = req.headers.get('If-None-Match'), ims = req.headers.get('If-Modified-Since');
     const sama = inm ? inm.split(/,\s*/).some(x => x.replace(/^W\//, '') === `"${kini.sha}"`) : ims && Date.parse(ims) >= Date.parse(ubah);
     if (sama) return new Response(null, { status: 304, headers: h });
-    const isi = await env.BERKAS.get(`${kini.sha}/${nama}`, { type: 'stream', cacheTtl: 86400 });
+    if (req.method === 'HEAD') return new Response(null, { headers: h });
+    let isi = await env.BERKAS.get(`${kini.sha}/${nama}`, { type: 'stream', cacheTtl: 86400 });
+    if (!isi) {
+      // Salinan tidak lengkap: ambil ulang dari GitHub, sementara itu pakai versi sebelumnya.
+      ctx.waitUntil(sinkron(env, true).catch(e => console.error(e)));
+      if (kini.lama) isi = await env.BERKAS.get(`${kini.lama}/${nama}`, { type: 'stream', cacheTtl: 86400 });
+      delete h.ETag; delete h['Last-Modified']; h['Cache-Control'] = 'no-store';
+    }
     if (!isi) return new Response('Berkas belum siap. Muat ulang sebentar lagi.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '10' } });
-    return new Response(req.method === 'HEAD' ? null : isi, { headers: h });
+    return new Response(isi, { headers: h });
   },
 
   async scheduled(ev, env, ctx) { ctx.waitUntil(sinkron(env)); },

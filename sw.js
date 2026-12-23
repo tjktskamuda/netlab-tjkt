@@ -1,5 +1,5 @@
 /* NetLab TJKT service worker: aplikasi tetap bisa dibuka tanpa internet */
-const VERSION = 'netlab-tjkt-v18';
+const VERSION = 'netlab-tjkt-v19';
 const FONTS = 'netlab-fonts';
 const CORE = [
   './', './manifest.webmanifest',

@@ -93,7 +93,7 @@ Setelah dipasang, buka aplikasi sekali saat online supaya semua berkas tersimpan
 
 ## Memperbarui aplikasi
 
-Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v19`) agar HP siswa ikut memperbarui salinan offline-nya.
+Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v20`) agar HP siswa ikut memperbarui salinan offline-nya.
 
 Cukup perbarui di GitHub. GitHub Pages ikut berubah sendiri, dan Worker Cloudflare `netlab` menyalin isi cabang `main` paling lama sekitar 5 menit kemudian (penyimpanan KV `netlab-tjkt-berkas`). Berkas yang disalin: `index.html`, `sw.js`, `manifest.webmanifest`, serta ikon dan gambar yang disebut di `sw.js` dan manifest.
 

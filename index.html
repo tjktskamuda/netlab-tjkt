@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Simulator jaringan untuk praktik TJKT: topologi, kabel, CLI gaya IOS, VLAN, routing, DHCP, DNS, Wi-Fi, router MikroTik dengan simulator Winbox, internet/ISP, server Debian 12 / Windows Server 2019 (web, mail, AD), serta PC dan laptop yang bisa diinstal Windows 11 atau Ubuntu 24.04 dan dual boot.">
 <meta name="theme-color" content="#f5f7f9" media="(prefers-color-scheme: light)">
@@ -308,6 +309,7 @@ textarea.inp { font-family: var(--f-mono); font-size: 12.5px; resize: vertical; 
 .apphead b { font-size: 13.5px; }
 .app-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
 .browser-bar { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.nl-page { position: relative !important; inset: auto !important; contain: layout !important; box-sizing: border-box; min-height: 100%; }
 .browser-view { flex: 1; overflow: auto; padding: 16px; background: #fff; color: #111; }
 .hs-wrap { min-height: 100%; display: grid; place-items: center; background: #eef2f6; margin: -16px; padding: 24px 12px; }
 .hs-card { width: min(340px, 100%); background: #fff; border: 1px solid #cdd5de; border-radius: 10px; box-shadow: 0 6px 22px rgba(20,40,70,.12); overflow: hidden; font-family: var(--f-ui); }
@@ -3148,10 +3150,19 @@ NL.httpGet = httpGet;
 NL.serialize = function (P) {
   return JSON.stringify(P, (k, v) => (k[0] === '_' || k === 'arp' || k === 'macTable' || typeof v === 'function') ? undefined : v);
 };
+const DEV_TYPES = ['router', 'switch', 'ap', 'internet', 'srvos', 'pcos', 'lapos', 'mikrotik', 'pc', 'laptop', 'server', 'phone'];
 NL.deserialize = function (s) {
   const P = typeof s === 'string' ? JSON.parse(s) : s;
-  if (!P || !P.devices || !P.links) throw new Error('Format file tidak dikenali.');
-  P.rev = 1; P.notes = P.notes || [];
+  const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  if (!obj(P) || !obj(P.devices) || !Array.isArray(P.links)) throw new Error('Format file tidak dikenali.');
+  for (const [id, d] of Object.entries(P.devices)) {
+    if (!obj(d) || d.id !== id || !DEV_TYPES.includes(d.type) || !obj(d.ports) || !Array.isArray(d.order) || !Number.isFinite(d.x) || !Number.isFinite(d.y)) throw new Error('Data perangkat "' + String(id).slice(0, 20) + '" rusak.');
+    if (Object.values(d.ports).some(p => !obj(p)) || d.order.some(n => !d.ports[n])) throw new Error('Data port "' + String(id).slice(0, 20) + '" rusak.');
+  }
+  const end = e => obj(e) && P.devices[e.d] && P.devices[e.d].ports[e.p];
+  P.links = P.links.filter(l => obj(l) && end(l.a) && end(l.b));
+  P.rev = 1; P.notes = (Array.isArray(P.notes) ? P.notes : []).filter(n => obj(n) && Number.isFinite(n.x) && Number.isFinite(n.y));
+  if (P.view && !(obj(P.view) && ['x', 'y', 'z'].every(k => Number.isFinite(P.view[k])) && P.view.z > 0)) P.view = { x: 0, y: 0, z: 1 };
   for (const d of Object.values(P.devices)) {
     d.arp = {}; d.macTable = {};
     if (isHost(d)) {
@@ -13795,19 +13806,35 @@ function changed() {
 }
 NL.onChange = changed;
 function autosave() {
-  store('netlab.autosave', JSON.stringify({ name: UI.projName, data: JSON.parse(NL.serialize(P)), pdus: UI.pdus.map(p => ({ src: p.src, dst: p.dst, dstIp: p.dstIp, color: p.color })) }));
-  UI.saved = true; renderName();
+  clearTimeout(saveT);
+  let ok = true;
+  try { localStorage.setItem('netlab.autosave', JSON.stringify({ name: UI.projName, data: JSON.parse(NL.serialize(P)), pdus: UI.pdus.map(p => ({ src: p.src, dst: p.dst, dstIp: p.dstIp, color: p.color })) })); } catch (e) { ok = false; }
+  UI.saved = ok; renderName();
+  if (!ok && !UI.saveErr) toast('Belum tersimpan: penyimpanan browser penuh atau dimatikan. Hapus proyek lama di menu Buka, atau gunakan Ekspor.', 9000);
+  UI.saveErr = !ok; renderName();
 }
-function renderName() { const n = $('#projName'); n.textContent = ''; n.append(h('span', { class: 'saved-dot', style: UI.saved ? '' : 'background:var(--warn)' }), UI.projName); n.title = UI.saved ? 'Tersimpan otomatis di perangkat ini' : 'Menyimpan…'; }
+function renderName() { const n = $('#projName'); n.textContent = ''; n.append(h('span', { class: 'saved-dot', style: UI.saved ? '' : 'background:var(--warn)' }), UI.projName); n.title = UI.saved ? 'Tersimpan otomatis di perangkat ini' : UI.saveErr ? 'Gagal menyimpan. Gunakan Ekspor agar pekerjaan tidak hilang.' : 'Menyimpan…'; }
+/* simpan perubahan terakhir sebelum tab ditutup atau aplikasi pindah ke belakang */
+const flushSave = () => { if (P && !UI.saved) autosave(); };
+addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 function loadProject(data, name, pdus) {
+  /* baca dan periksa dulu; proyek yang sedang terbuka baru diganti kalau filenya benar */
+  const next = NL.deserialize(typeof data === 'string' ? data : JSON.parse(JSON.stringify(data === undefined ? null : data)));
+  const prev = P, prevName = UI.projName, prevPdus = UI.pdus;
   for (const id of Object.keys(UI.wins)) closeWin(id);
   for (const s of [...NL.IOS.sessions]) s.dispose && s.dispose();
-  P = NL.deserialize(typeof data === 'string' ? data : JSON.parse(JSON.stringify(data)));
-  UI.projName = name || 'Proyek tanpa nama';
-  UI.pdus = (pdus || []).filter(p => P.devices[p.src] && P.devices[p.dst]).map(p => Object.assign({ id: ++pduSeq, status: '', time: 0 }, p));
-  UI.events = []; anim.stop();
-  setTool('select');
-  render(); renderPdu(); renderName();
+  try {
+    P = next;
+    UI.projName = name || 'Proyek tanpa nama';
+    UI.pdus = (pdus || []).filter(p => P.devices[p.src] && P.devices[p.dst]).map(p => Object.assign({ id: ++pduSeq, status: '', time: 0 }, p));
+    UI.events = []; anim.stop();
+    setTool('select');
+    render(); renderPdu(); renderName();
+  } catch (e) {
+    if (prev) { P = prev; UI.projName = prevName; UI.pdus = prevPdus; render(); renderPdu(); renderName(); }
+    throw e;
+  }
   requestAnimationFrame(() => { if (!P.view || P.view.fit !== false) fit(); });
 }
 
@@ -15157,6 +15184,80 @@ function errPage(view, r, d, url, retry, style) {
   }
   view.append(h('p', { style: 'color:#b00;font-weight:600', text: 'Request Timeout' }), h('p', { style: 'color:#333', text: r.msg }));
 }
+/* ---------- halaman web tiruan ----------
+   Isi halaman berasal dari proyek (bisa dari file teman), jadi diperlakukan sebagai data: diurai di dokumen mati,
+   semua yang bisa menjalankan skrip dibuang, dan CSS-nya dikurung agar tidak mengubah tampilan NetLab. */
+const PG_DROP = 'script,iframe,frame,frameset,object,embed,applet,link,meta,base,title,template,noscript,portal,animate,set,animateMotion,animateTransform,foreignObject,math,dialog';
+const PG_URL = /^(href|xlink:href|src|srcset|poster|background|action|cite|data|longdesc)$/;
+const pgBadUrl = v => { const c = v.replace(/[\u0000-\u0020\u007f-\u00a0]/g, ''); const m = c.match(/^([a-z][a-z0-9+.-]*):/i); return !!m && !/^(https?|ftp|mailto|tel)$/i.test(m[1]) && !/^data:image\//i.test(c); };
+let pgSeq = 0;
+function pgSelector(sel, scope) {
+  const parts = []; let depth = 0, cur = '', q = '';
+  for (const c of sel) {
+    if (q) { if (c === q) q = ''; } else if (c === '"' || c === "'") q = c; else if (c === '(' || c === '[') depth++; else if (c === ')' || c === ']') depth--;
+    if (c === ',' && !depth && !q) { parts.push(cur); cur = ''; } else cur += c;
+  }
+  parts.push(cur);
+  return parts.map(p => {
+    p = p.trim().replace(/#(?=[A-Za-z_\\-])/g, '#pg-');
+    const m = p.match(/^(?:(?:html|:root)(?![\w-])(?:\s*>?\s*body(?![\w-]))?|body(?![\w-]))/i);
+    return m ? scope + p.slice(m[0].length) : scope + ' ' + p;
+  }).join(',');
+}
+function pgCss(css, scope) {
+  const walk = rules => [...rules].map(r => {
+    if (r.selectorText != null && r.style) return pgSelector(r.selectorText, scope) + '{' + r.style.cssText + '}';
+    if (/^@keyframes/i.test(r.cssText)) return r.cssText;
+    if (r.conditionText != null && r.cssRules && /^@(media|supports)/i.test(r.cssText)) return r.cssText.slice(0, r.cssText.indexOf('{')) + '{' + walk(r.cssRules) + '}';
+    return '';
+  }).join('\n');
+  try { const sh = new CSSStyleSheet(); sh.replaceSync(css); return walk(sh.cssRules); } catch (e) { return ''; }
+}
+/* o.url(): alamat halaman sekarang; o.nav(url): buka alamat lain di browser tiruan */
+function safePage(html, o) {
+  const doc = new DOMParser().parseFromString(String(html == null ? '' : html), 'text/html');
+  const t = doc.querySelector('title'); const title = t ? t.textContent.trim() : '';
+  const cls = 'nl-page-' + (++pgSeq);
+  const css = [...doc.querySelectorAll('style')].map(x => { const c = x.textContent; x.remove(); return c; }).join('\n');
+  doc.querySelectorAll(PG_DROP).forEach(x => x.remove());
+  const clean = x => {
+    for (const a of [...x.attributes]) {
+      const n = a.name.toLowerCase();
+      if (/^on/.test(n) || /^(srcdoc|formaction|formtarget|ping|autofocus|popover|popovertarget|commandfor|command|is|accesskey)$/.test(n) || (PG_URL.test(n) && pgBadUrl(a.value))) x.removeAttribute(a.name);
+      else if (n === 'id' || n === 'for' || n === 'form') x.setAttribute(a.name, 'pg-' + a.value);
+      else if (n === 'name' && /^(img|form)$/i.test(x.localName)) x.removeAttribute(a.name);
+    }
+  };
+  doc.body.querySelectorAll('*').forEach(clean);
+  const el = h('div', { class: 'nl-page ' + cls });
+  const bs = doc.body.getAttribute('style'); if (bs) el.setAttribute('style', bs);
+  const bg = doc.body.getAttribute('bgcolor'), fg = doc.body.getAttribute('text');
+  if (bg && !el.style.backgroundColor) el.style.backgroundColor = bg;
+  if (fg && !el.style.color) el.style.color = fg;
+  if (css.trim()) el.append(h('style', { text: pgCss(css, '.' + cls) }));
+  el.append(...[...doc.body.childNodes].map(n => document.importNode(n, true)));
+  const go = hr => {
+    if (/^(mailto|tel|javascript|data):/i.test(hr)) return;
+    const cur = o.url(); let to; try { to = new URL(hr, /^\w+:\/\//.test(cur) ? cur : 'http://' + cur); } catch (x) { return; }
+    if (/^(https?|ftp):$/.test(to.protocol)) o.nav(to.href);
+  };
+  const link = e => (e.target.closest ? e.target.closest('a,area') : null);
+  /* links inside the page open in this simulated browser, never in the real one */
+  el.addEventListener('click', e => {
+    const a = link(e); if (!a) return;
+    const hr = a.getAttribute('href') || a.getAttribute('xlink:href'); if (hr == null) return;
+    e.preventDefault();
+    if (hr[0] === '#') { const z = hr.length > 1 && [...el.querySelectorAll('[id],a[name]')].find(x => x.id === 'pg-' + hr.slice(1) || x.getAttribute('name') === hr.slice(1)); if (z) z.scrollIntoView({ block: 'nearest' }); return; }
+    go(hr);
+  });
+  el.addEventListener('auxclick', e => { if (link(e)) e.preventDefault(); });
+  el.addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target; let act = f.getAttribute('action') || o.url().replace(/[?#].*$/, '');
+    if ((f.getAttribute('method') || 'get').toLowerCase() === 'get') { const q = new URLSearchParams([...new FormData(f)].filter(x => typeof x[1] === 'string')).toString(); act = act.replace(/[?#].*$/, '') + (q ? '?' + q : ''); }
+    go(act);
+  });
+  return { el, title };
+}
 /* certificate exceptions ("Continue to … (unsafe)"), per PC and host, until the page is reloaded */
 const CERT_OK = new Set();
 function loadPage(view, d, url, retry, opts) {
@@ -15175,18 +15276,9 @@ function loadPage(view, d, url, retry, opts) {
   if (r.ok && r.webmail && NL.MAILUI) { NL.MAILUI.webmail(view, r, d, url, retry); return r; }
   if (r.ok && r.zabbix && NL.ZBX) { r.title = NL.ZBX.ui(view, r, d, url, retry, opts) || 'Zabbix'; return r; }
   if (!r.ok) { errPage(view, r, d, url, retry, opts.style); return r; }
-  const tmp = document.createElement('div'); tmp.innerHTML = r.html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '');
-  const t = tmp.querySelector('title'); r.title = t ? t.textContent.trim() : '';
-  /* links inside the page open in this simulated browser, never in the real one */
-  tmp.addEventListener('click', e => {
-    const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
-    const hr = a.getAttribute('href') || ''; if (hr[0] === '#') return;
-    e.preventDefault(); if (/^(mailto|tel|javascript|data):/i.test(hr)) return;
-    let to; try { to = new URL(hr, /^\w+:\/\//.test(url.value) ? url.value : 'http://' + url.value).href; } catch (x) { return; }
-    if (!/^(https?|ftp):/i.test(to)) return;
-    if (opts.nav) opts.nav(to); else { url.value = to; retry(); }
-  });
-  view.append(tmp);
+  const pg = safePage(r.html, { url: () => url.value, nav: to => { if (opts.nav) opts.nav(to); else { url.value = to; retry(); } } });
+  r.title = pg.title;
+  view.append(pg.el);
   return r;
 }
 /* hotspot captive portal inside the PC browser */
@@ -15369,16 +15461,16 @@ function saveDialog() {
       const name = inp.value.trim() || 'Proyek'; const list = savedList();
       list[name] = { t: Date.now(), data: JSON.parse(NL.serialize(P)) };
       try { localStorage.setItem('netlab.projects', JSON.stringify(list)); UI.projName = name; autosave(); closeModal(); toast('Tersimpan: ' + name); }
-      catch (e) { toast('Penyimpanan peramban tidak tersedia. Gunakan Ekspor.'); }
+      catch (e) { toast('Gagal menyimpan: penyimpanan browser penuh atau dimatikan. Hapus proyek lama di menu Buka, atau gunakan Ekspor.', 7000); }
     }, text: 'Simpan' })]);
   setTimeout(() => inp.select(), 30);
 }
 function openDialog() {
-  const list = savedList(); const names = Object.keys(list).sort((a, b) => list[b].t - list[a].t);
+  const list = savedList(); const names = Object.keys(list).filter(n => list[n] && list[n].data).sort((a, b) => list[b].t - list[a].t);
   const box = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
   if (!names.length) box.append(h('div', { class: 'muted', text: 'Belum ada proyek tersimpan di perangkat ini.' }));
   for (const n of names) box.append(h('div', { class: 'lab' }, h('h3', { text: n }), h('div', { class: 'row' },
-    h('button', { class: 'btn', onclick: () => { closeModal(); loadProject(list[n].data, n); changed(); toast('Dibuka: ' + n); }, text: 'Buka' }),
+    h('button', { class: 'btn', onclick: () => { try { loadProject(list[n].data, n); closeModal(); changed(); toast('Dibuka: ' + n); } catch (e) { toast('Proyek ini rusak dan tidak bisa dibuka.'); } }, text: 'Buka' }),
     h('button', { class: 'btn sec', onclick: () => { delete list[n]; try { localStorage.setItem('netlab.projects', JSON.stringify(list)); } catch (e) { } openDialog(); }, text: 'Hapus' })),
     h('p', { text: 'Disimpan ' + new Date(list[n].t).toLocaleString('id-ID') })));
   const file = h('input', { type: 'file', id: 'impFile', accept: '.json,application/json', onchange: e => {
@@ -15562,13 +15654,13 @@ function boot() {
   unmigrateProfiles();
   let saved = null;
   try { saved = JSON.parse(store('netlab.autosave') || 'null'); } catch (e) { saved = null; }
-  if (saved && saved.data) { try { loadProject(saved.data, saved.name, saved.pdus); } catch (e) { saved = null; } }
+  if (saved && saved.data) { try { loadProject(saved.data, saved.name, saved.pdus); } catch (e) { store('netlab.autosave.rusak', JSON.stringify(saved)); saved = null; setTimeout(() => toast('Proyek terakhir rusak dan tidak bisa dibuka. Salinannya disisihkan di perangkat ini.', 7000), 600); } }
   if (!saved || !saved.data) { const sm = NL.SAMPLES.find(x => x.id === 'router'); loadProject(sm.build(), sm.title); }
   renderPdu();
   addEventListener('resize', () => { applyView(); });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-NL.UI = { get P() { return P; }, openWin, setTool, UI, lib: { h, s, toast, modal, closeModal, confirmBox, Terminal, HostShell, changed, scheduleRender, devIcon, loadPage, fetchPage, resizable, MAX_SVG } };
+NL.UI = { get P() { return P; }, openWin, setTool, UI, lib: { h, s, toast, modal, closeModal, confirmBox, Terminal, HostShell, changed, scheduleRender, devIcon, loadPage, safePage, fetchPage, resizable, MAX_SVG } };
 })();
 /* ===================== NetLab: Winbox simulator ===================== */
 (function () {
@@ -18941,7 +19033,7 @@ WX.APPS.ie = { title: 'Internet Explorer', icon: 'ie', w: 760, h: 480, make(D, W
   const view = h('div', { class: 'browser-view', style: 'flex:1;overflow:auto;background:#fff;padding:12px;color:#111' });
   url.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   W.body.append(h('div', { class: 'wn-menu', style: 'align-items:center;gap:6px;padding:4px 6px' }, url, h('button', { type: 'button', text: 'Go', onclick: () => go() })), view);
-  function show(html) { view.textContent = ''; const t = document.createElement('div'); t.innerHTML = String(html).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, ''); view.append(t); }
+  function show(html) { view.textContent = ''; const t = NL.UI.lib.safePage(html, { url: () => url.value, nav: to => { url.value = to; go(); } }); view.append(t.el); }
   function go() {
     const raw = url.value.trim(); const u = raw.replace(/^https?:\/\//i, ''); const host = u.split('/')[0].split(':')[0].toLowerCase();
     view.textContent = 'Loading…';
