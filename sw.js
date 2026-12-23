@@ -1,8 +1,8 @@
 /* NetLab TJKT service worker: aplikasi tetap bisa dibuka tanpa internet */
-const VERSION = 'netlab-tjkt-v17';
+const VERSION = 'netlab-tjkt-v18';
 const FONTS = 'netlab-fonts';
 const CORE = [
-  './', './index.html', './manifest.webmanifest',
+  './', './manifest.webmanifest',
   './icons/mpi-transparan-192.png', './icons/mpi-transparan-512.png',
   './icons/mpi-transparan-apple-180.png', './icons/mpi-transparan-favicon-32.png',
 ];
@@ -31,8 +31,8 @@ self.addEventListener('fetch', e => {
     if (req.mode === 'navigate') {
       e.respondWith(
         Promise.race([fetch(req), timeout(4000)])
-          .then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return res; })
-          .catch(() => caches.match('./index.html').then(hit => hit || caches.match('./')))
+          .then(res => { if (res.ok && !res.redirected) { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./', copy)); } return res; })
+          .catch(() => caches.match('./'))
       );
       return;
     }
