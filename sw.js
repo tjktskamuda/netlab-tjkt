@@ -1,10 +1,10 @@
 /* NetLab TJKT service worker: aplikasi tetap bisa dibuka tanpa internet */
-const VERSION = 'netlab-tjkt-v15';
+const VERSION = 'netlab-tjkt-v16';
 const FONTS = 'netlab-fonts';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-192.png', './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png', './icons/favicon-32.png',
+  './icons/mpi-192.png', './icons/mpi-512.png', './icons/mpi-maskable-192.png', './icons/mpi-maskable-512.png',
+  './icons/mpi-apple-touch-180.png', './icons/mpi-favicon-32.png',
 ];
 
 self.addEventListener('install', e => {
