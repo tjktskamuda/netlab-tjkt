@@ -62,9 +62,12 @@ export default {
 
     const nama = new URL(req.url).pathname.slice(1) || 'index.html';
     if (!kini.berkas.includes(nama)) return new Response('Tidak ditemukan', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-    const etag = `"${kini.sha}"`;
-    const h = { 'Content-Type': TIPE[nama.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=0, must-revalidate', ETag: etag, 'X-Content-Type-Options': 'nosniff' };
-    if ((req.headers.get('If-None-Match') || '').replace(/W\//g, '').split(/,\s*/).includes(etag)) return new Response(null, { status: 304, headers: h });
+    // ETag lemah + Last-Modified: berkas yang belum berubah cukup dijawab 304, tidak diunduh ulang.
+    const etag = `W/"${kini.sha}"`, ubah = new Date(kini.waktu).toUTCString();
+    const h = { 'Content-Type': TIPE[nama.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=0, must-revalidate', ETag: etag, 'Last-Modified': ubah, 'X-Content-Type-Options': 'nosniff' };
+    const inm = req.headers.get('If-None-Match'), ims = req.headers.get('If-Modified-Since');
+    const sama = inm ? inm.split(/,\s*/).some(x => x.replace(/^W\//, '') === `"${kini.sha}"`) : ims && Date.parse(ims) >= Date.parse(ubah);
+    if (sama) return new Response(null, { status: 304, headers: h });
     const isi = await env.BERKAS.get(`${kini.sha}/${nama}`, { type: 'stream', cacheTtl: 86400 });
     if (!isi) return new Response('Berkas belum siap. Muat ulang sebentar lagi.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '10' } });
     return new Response(req.method === 'HEAD' ? null : isi, { headers: h });
