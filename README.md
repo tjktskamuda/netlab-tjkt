@@ -102,7 +102,7 @@ Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `
 | `sw.js` | Service worker untuk mode offline |
 | `icons/` | Ikon aplikasi dari logo MPI TJKT |
 | `screenshots/` | Gambar pratinjau di jendela pemasangan |
-| `wrangler.jsonc`, `.assetsignore` | Pengaturan untuk Cloudflare Workers |
+| `cloudflare/worker.js` | Kode Cloudflare Worker yang menyalin aplikasi ini dari GitHub |
 
 ## Catatan
 

@@ -1,6 +1,0 @@
-{
-  // NetLab TJKT di Cloudflare Workers. Setiap push ke cabang main otomatis dipasang ke Cloudflare.
-  "name": "netlab-tjkt",
-  "compatibility_date": "2026-12-17",
-  "assets": { "directory": "." }
-}
