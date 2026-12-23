@@ -3,7 +3,7 @@
 Simulator jaringan untuk praktik Teknik Jaringan Komputer dan Telekomunikasi (TJKT) di SMK Negeri 1 Murung Pudak.
 Alur kerjanya mirip Packet Tracer: susun topologi, sambung kabel, konfigurasi router/switch lewat CLI gaya IOS atau router MikroTik lewat Winbox, instal Debian 12 atau Windows Server 2019 di server, instal Windows 11 / Ubuntu 24.04 (bisa dual boot) di PC dan laptop, lalu uji dengan ping, PDU, dan mode simulasi.
 
-**Buka aplikasi:** https://netlab-tjkt.rabkaramadhan46.workers.dev/ (Cloudflare)
+**Buka aplikasi:** https://netlab.rabkaramadhan46.workers.dev/ (Cloudflare)
 
 Alamat cadangan: https://tjktskamuda.github.io/netlab-tjkt/ (GitHub Pages)
 
@@ -73,7 +73,7 @@ Alamat cadangan: https://tjktskamuda.github.io/netlab-tjkt/ (GitHub Pages)
 ## Cara memasang di HP
 
 **Android (Chrome)**
-1. Buka https://netlab-tjkt.rabkaramadhan46.workers.dev/
+1. Buka https://netlab.rabkaramadhan46.workers.dev/
 2. Ketuk tombol **Pasang** di menu atas, atau menu **⋮** lalu **Instal aplikasi**.
 
 **iPhone / iPad (Safari)**
@@ -95,7 +95,7 @@ Setelah dipasang, buka aplikasi sekali saat online supaya semua berkas tersimpan
 
 Ganti `index.html` dengan versi baru, lalu naikkan nama versi di baris pertama `sw.js` (misalnya `netlab-tjkt-v19`) agar HP siswa ikut memperbarui salinan offline-nya.
 
-Cukup perbarui di GitHub. GitHub Pages ikut berubah sendiri, dan Worker Cloudflare `netlab-tjkt` menyalin isi cabang `main` paling lama sekitar 5 menit kemudian (penyimpanan KV `netlab-tjkt-berkas`). Berkas yang disalin: `index.html`, `sw.js`, `manifest.webmanifest`, serta ikon dan gambar yang disebut di `sw.js` dan manifest.
+Cukup perbarui di GitHub. GitHub Pages ikut berubah sendiri, dan Worker Cloudflare `netlab` menyalin isi cabang `main` paling lama sekitar 5 menit kemudian (penyimpanan KV `netlab-tjkt-berkas`). Berkas yang disalin: `index.html`, `sw.js`, `manifest.webmanifest`, serta ikon dan gambar yang disebut di `sw.js` dan manifest.
 
 ## Struktur berkas
 
